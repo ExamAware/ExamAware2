@@ -89,6 +89,15 @@ function encodeText(enc, text) {
   return Buffer.from(text, 'utf8')
 }
 
+function textToRtf(text) {
+  const body = text
+    .replace(/\\/g, '\\\\')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/\r\n|\r|\n/g, '\\par\n')
+  return `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Microsoft YaHei;}}\\f0\\fs18\\margl720\\margr720\\margt720\\margb720 ${body}}`
+}
+
 function patchTextFile(file, transform) {
   const { enc, text } = decodeText(fs.readFileSync(file))
   const next = transform(text)
@@ -196,7 +205,28 @@ function skinnedBuild() {
       patchTextFile(file, (text) => text.replaceAll('SetRegView 32', 'SetRegView 64'))
     }
 
-    // 7. Framework CLI (vendor-recommended post-step; no GUI, no build-for-electron.bat).
+    // 7. License page: GPL-3.0 from build/license.txt is the single source of truth.
+    //    Both language RTFs are generated (Chinese-only builds use 2052); vendor
+    //    EULA files are backed up and restored in the finally block.
+    const licenseText = fs.readFileSync(path.join(desktopRoot, 'build', 'license.txt'), 'utf8')
+    const licenseRtf = textToRtf(licenseText)
+    for (const name of ['licence_2052.rtf', 'licence_1033.rtf']) {
+      const target = path.join(projectDir, name)
+      track(target)
+      fs.writeFileSync(target, licenseRtf, 'utf8')
+    }
+    const licenseDump = process.env.NIUNIU_LICENSE_DUMP
+    if (licenseDump) {
+      fs.mkdirSync(licenseDump, { recursive: true })
+      for (const name of ['licence_2052', 'licence_1033']) {
+        fs.copyFileSync(
+          path.join(projectDir, `${name}.rtf`),
+          path.join(licenseDump, `${name}.generated.rtf`)
+        )
+      }
+    }
+
+    // 8. Framework CLI (vendor-recommended post-step; no GUI, no build-for-electron.bat).
     run(
       python,
       [
@@ -226,7 +256,7 @@ function skinnedBuild() {
       { cwd: home, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
     )
 
-    // 8. Publish only the installer and update metadata into electron-builder's out/.
+    // 9. Publish only the installer and update metadata into electron-builder's out/.
     fs.mkdirSync(outDir, { recursive: true })
     const builtInstaller = path.join(home, 'Output', OUTPUT_NAME)
     if (!fs.existsSync(builtInstaller)) {
