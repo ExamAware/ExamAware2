@@ -30,7 +30,8 @@
     "type-check:web": "vue-tsc -p tsconfig.web.json --noEmit",
     "lint": "eslint src --ext .ts,.vue",
     "clean": "rm -rf dist",
-    "build:win:skinned": "pnpm build && pnpm run prepare:package && node ./scripts/build-win-skinned.mjs"
+    "build:win:skinned": "pnpm build && pnpm run prepare:package && node ./scripts/build-win-skinned.mjs",
+    "build:win:skinned:pack": "node ./scripts/build-win-skinned.mjs --skip-app-build"
   },
   "dependencies": {
     "@dsz-examaware/control-protocol": "workspace:*",

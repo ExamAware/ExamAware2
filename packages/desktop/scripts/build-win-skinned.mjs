@@ -30,6 +30,8 @@ const appId = 'org.examaware.desktop2'
 // skin installer upgrade/uninstall an existing electron-builder install instead of duplicating it.
 const PRODUCT_IDENTITY = '657f839b-731a-5eb4-a9de-06ca6df931ae'
 const PROJECT = process.env.NIUNIU_PROJECT || 'leeqia_senior'
+const skipAppBuild =
+  process.argv.includes('--skip-app-build') || process.env.NIUNIU_SKIP_APP_BUILD === '1'
 const OUTPUT_NAME = `ExamAware-${version}-setup.exe`
 const require = createRequire(path.join(desktopRoot, 'package.json'))
 
@@ -151,10 +153,22 @@ function skinnedBuild() {
 
   try {
     // 2. electron-builder produces the unpacked application, no NSIS.
-    electronBuilder(['--win', '--dir', '--x64', '--publish=never'])
+    //    --skip-app-build reuses out/win-unpacked for fast installer-layer iterations.
     const unpacked = path.join(outDir, 'win-unpacked')
-    if (!fs.existsSync(path.join(unpacked, 'ExamAware.exe'))) {
-      throw new Error(`Expected unpacked application at ${unpacked}`)
+    const unpackedExe = path.join(unpacked, 'ExamAware.exe')
+    if (skipAppBuild) {
+      if (!fs.existsSync(unpackedExe)) {
+        throw new Error(
+          `--skip-app-build requires an existing app payload at ${unpackedExe}; run the full build:win:skinned first`
+        )
+      }
+      const mtime = fs.statSync(unpackedExe).mtime.toISOString()
+      log(`WARNING: reusing app payload ${unpackedExe} (mtime ${mtime}); the payload may be stale`)
+    } else {
+      electronBuilder(['--win', '--dir', '--x64', '--publish=never'])
+      if (!fs.existsSync(unpackedExe)) {
+        throw new Error(`Expected unpacked application at ${unpacked}`)
+      }
     }
 
     // 3. Our NSIS hooks (committed) replace the vendor's empty hook file.
