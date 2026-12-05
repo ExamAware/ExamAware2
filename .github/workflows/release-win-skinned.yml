@@ -24,6 +24,8 @@ jobs:
       ELECTRON_BUILDER_CACHE: C:\Users\user\Projects\.ebcache
       ELECTRON_BUILDER_TMPDIR: C:\Users\user\Projects\.ebtmp
       ELECTRON_BUILDER_TMP_DIR: C:\Users\user\Projects\.ebtmp
+      ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
       # Local activation: never copy or commit the framework, its license or assets.
       NIUNIU_HOME: ${{ vars.NIUNIU_HOME }}
       NIUNIU_OVERLAY: ${{ vars.NIUNIU_OVERLAY }}
