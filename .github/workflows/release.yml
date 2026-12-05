@@ -1,5 +1,7 @@
 name: Build and Release
 
+# The Windows job runs on the licensed self-hosted builder (machine-bound NiuNiu
+# activation). It must never run for pull requests from forks or untrusted PRs.
 on:
   release:
     types: [published]
@@ -21,8 +23,8 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
 
     env:
       PNPM_YES: 'true'
@@ -32,6 +34,8 @@ jobs:
       ELECTRON_BUILDER_CACHE: ${{ matrix.eb_cache }}
       ELECTRON_BUILDER_TMPDIR: ${{ matrix.eb_tmp }}
       ELECTRON_BUILDER_TMP_DIR: ${{ matrix.eb_tmp }}
+      ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
 
     permissions:
       contents: write
@@ -39,33 +43,68 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: windows-latest
-            build_script: desktop:build:win
-            eb_cache: C:/Users/runneradmin/AppData/Local/Temp/eb-cache-${{ github.run_id }}
-            eb_tmp: C:/Users/runneradmin/AppData/Local/Temp/eb-tmp-${{ github.run_id }}
-          # - os: macos-latest
+          - name: windows
+            runner: [self-hosted, windows, x64, examaware-builder]
+            build_script: desktop:build:win:skinned
+            eb_cache: C:/Users/user/Projects/.ebcache
+            eb_tmp: C:/Users/user/Projects/.ebtmp
+          # - name: macos
+          #   runner: macos-latest
           #   build_script: desktop:build:mac
-          - os: ubuntu-latest
+          - name: linux
+            runner: ubuntu-latest
             build_script: desktop:build:linux
-            eb_cache: ${{ github.workspace }}/.tmp/electron-builder-cache-${{ github.run_id }}-ubuntu-latest
-            eb_tmp: ${{ github.workspace }}/.tmp/electron-builder-tmp-${{ github.run_id }}-ubuntu-latest
+            eb_cache: /tmp/eb-cache
+            eb_tmp: /tmp/eb-tmp
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Must run before any pnpm step: puts the fnm-managed Node/pnpm on PATH and
+      # injects the licensed-machine framework paths from repository variables.
+      - name: Configure self-hosted Windows toolchain
+        if: matrix.name == 'windows'
+        shell: pwsh
+        env:
+          NIUNIU_HOME_VAR: ${{ vars.NIUNIU_HOME }}
+          NIUNIU_OVERLAY_VAR: ${{ vars.NIUNIU_OVERLAY }}
+          BUILD_PROXY: ${{ vars.BUILD_HTTP_PROXY }}
+        run: |
+          $nodeDir = 'C:\Users\user\AppData\Roaming\fnm\node-versions\v22.22.1\installation'
+          if (-not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
+            throw "fnm Node 22.22.1 not found at $nodeDir"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $nodeDir
+          "FNM_DIR=C:\Users\user\AppData\Roaming\fnm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NIUNIU_HOME=$env:NIUNIU_HOME_VAR" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NIUNIU_OVERLAY=$env:NIUNIU_OVERLAY_VAR" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "HTTP_PROXY=$env:BUILD_PROXY" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "HTTPS_PROXY=$env:BUILD_PROXY" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NIUNIU_REQUIRE_SKINNED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if ([string]::IsNullOrWhiteSpace($env:NIUNIU_HOME_VAR) -or -not (Test-Path (Join-Path $env:NIUNIU_HOME_VAR 'package.py'))) {
+            throw "NIUNIU_HOME is not set or does not contain package.py; refusing to build without the licensed framework"
+          }
+          if ([string]::IsNullOrWhiteSpace($env:NIUNIU_OVERLAY_VAR) -or -not (Test-Path $env:NIUNIU_OVERLAY_VAR)) {
+            throw "NIUNIU_OVERLAY is not set or does not exist; refusing to build without the approved skin overlay"
+          }
+          & (Join-Path $nodeDir 'pnpm.cmd') --version
+
       - name: Setup Node.js
+        if: matrix.name != 'windows'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Install pnpm
+        if: matrix.name != 'windows'
         uses: pnpm/action-setup@v4
         with:
           version: 10.18.2
           standalone: true
 
       - name: Verify pnpm
+        if: matrix.name != 'windows'
         run: pnpm --version
 
       - name: Force git to use HTTPS for GitHub
@@ -75,7 +114,7 @@ jobs:
         run: pnpm config set yes true
 
       - name: Diagnose pnpm path (Windows)
-        if: matrix.os == 'windows-latest'
+        if: matrix.name == 'windows'
         shell: pwsh
         run: |
           Write-Host "PATH=$Env:PATH"
@@ -83,8 +122,17 @@ jobs:
           Write-Host "npm_execpath=$Env:npm_execpath"
           where.exe pnpm* || cmd /c "where pnpm*"
 
-      - name: Get pnpm store directory
+      - name: Get pnpm store directory (Windows)
+        id: pnpm-store-win
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $store = & pnpm.cmd store path --silent
+          "store_path=$store" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Get pnpm store directory (Linux)
         id: pnpm-store
+        if: matrix.name == 'linux'
         shell: bash
         run: |
           echo "store_path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
@@ -92,13 +140,13 @@ jobs:
       - name: Setup pnpm cache
         uses: actions/cache@v4
         with:
-          path: ${{ steps.pnpm-store.outputs.store_path }}
+          path: ${{ steps.pnpm-store.outputs.store_path || steps.pnpm-store-win.outputs.store_path }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-pnpm-store-
 
       - name: Ensure electron-builder cache dirs (Windows)
-        if: matrix.os == 'windows-latest'
+        if: matrix.name == 'windows'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "$Env:ELECTRON_BUILDER_CACHE" | Out-Null
@@ -107,23 +155,19 @@ jobs:
           Write-Host "ELECTRON_BUILDER_TMPDIR=$Env:ELECTRON_BUILDER_TMPDIR"
 
       - name: Ensure electron-builder cache dirs (Linux)
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.name == 'linux'
         shell: bash
         run: |
-          CACHE="${ELECTRON_BUILDER_CACHE:-/tmp/electron-builder-cache-${GITHUB_RUN_ID}-ubuntu-latest}"
-          TMP="${ELECTRON_BUILDER_TMPDIR:-/tmp/electron-builder-tmp-${GITHUB_RUN_ID}-ubuntu-latest}"
-          if ! mkdir -p "$CACHE" "$TMP" 2>/dev/null; then
-            CACHE="/tmp/electron-builder-cache-${GITHUB_RUN_ID}-ubuntu-latest"
-            TMP="/tmp/electron-builder-tmp-${GITHUB_RUN_ID}-ubuntu-latest"
-            mkdir -p "$CACHE" "$TMP"
-          fi
+          CACHE="${ELECTRON_BUILDER_CACHE:-/tmp/eb-cache}"
+          TMP="${ELECTRON_BUILDER_TMPDIR:-/tmp/eb-tmp}"
+          mkdir -p "$CACHE" "$TMP"
           chmod -R 777 "$CACHE" "$TMP"
           echo "ELECTRON_BUILDER_CACHE=$CACHE" >> "$GITHUB_ENV"
           echo "ELECTRON_BUILDER_TMPDIR=$TMP" >> "$GITHUB_ENV"
           echo "ELECTRON_BUILDER_TMP_DIR=$TMP" >> "$GITHUB_ENV"
 
       - name: Install system dependencies (Linux)
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.name == 'linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libarchive-tools
@@ -142,22 +186,44 @@ jobs:
 
       - name: Build plugin SDK
         run: pnpm --filter @dsz-examaware/plugin-sdk build
+
       - name: Build control protocol
         run: pnpm control:protocol:build
 
       - name: Build desktop application
         run: pnpm ${{ matrix.build_script }}
 
-      - name: Upload artifacts to workflow
+      - name: Upload Windows installer
+        if: matrix.name == 'windows'
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.os }}-build
+          name: ${{ matrix.name }}-build
+          path: |
+            packages/desktop/out/ExamAware-*-setup.exe
+            packages/desktop/out/latest.yml
+          if-no-files-found: error
+
+      - name: Upload Linux artifacts
+        if: matrix.name == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}-build
           path: packages/desktop/out/*
           if-no-files-found: error
 
-      - name: Upload to Release
+      - name: Upload to Release (Windows)
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.event.inputs.upload_to_release == 'true')
+        if: matrix.name == 'windows' && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.event.inputs.upload_to_release == 'true'))
+        with:
+          files: |
+            packages/desktop/out/ExamAware-*-setup.exe
+            packages/desktop/out/latest.yml
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload to Release (Linux)
+        uses: softprops/action-gh-release@v2
+        if: matrix.name == 'linux' && (startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.event.inputs.upload_to_release == 'true'))
         with:
           files: packages/desktop/out/*
         env:

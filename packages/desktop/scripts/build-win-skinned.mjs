@@ -294,7 +294,13 @@ function skinnedBuild() {
 
 try {
   const home = process.env.NIUNIU_HOME
-  if (home && fs.existsSync(path.join(path.resolve(home), 'package.py'))) {
+  const hasFramework = Boolean(home) && fs.existsSync(path.join(path.resolve(home), 'package.py'))
+  if (process.env.NIUNIU_REQUIRE_SKINNED === '1' && !hasFramework) {
+    throw new Error(
+      'NIUNIU_REQUIRE_SKINNED=1 but NIUNIU_HOME/package.py is missing; refusing the stock NSIS fallback'
+    )
+  }
+  if (hasFramework) {
     skinnedBuild()
   } else {
     stockBuild()
