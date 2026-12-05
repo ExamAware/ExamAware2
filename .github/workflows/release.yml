@@ -193,6 +193,24 @@ jobs:
       - name: Build desktop application
         run: pnpm ${{ matrix.build_script }}
 
+      - name: Verify skinned installer artifact (Windows)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: |
+          $out = 'packages/desktop/out'
+          $installers = @(Get-ChildItem -Path $out -Filter 'ExamAware-*-setup.exe' -File -ErrorAction SilentlyContinue)
+          if ($installers.Count -ne 1) {
+            throw "Expected exactly one skinned installer in ${out}, found $($installers.Count)"
+          }
+          $latest = Join-Path $out 'latest.yml'
+          if (-not (Test-Path $latest)) {
+            throw "latest.yml is missing in ${out}; stock NSIS (--publish=never) does not produce it, so this is not the skinned build"
+          }
+          if ($installers[0].Length -le 100MB) {
+            throw "Installer $($installers[0].Name) is only $([math]::Round($installers[0].Length/1MB,1)) MB; expected the skinned installer"
+          }
+          Write-Host "Skinned installer verified: $($installers[0].FullName) ($([math]::Round($installers[0].Length/1MB,1)) MB)"
+
       - name: Upload Windows installer
         if: matrix.name == 'windows'
         uses: actions/upload-artifact@v4
