@@ -97,7 +97,7 @@ function textToRtf(text) {
     .replace(/\{/g, '\\{')
     .replace(/\}/g, '\\}')
     .replace(/\r\n|\r|\n/g, '\\par\n')
-  return `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Microsoft YaHei;}}\\f0\\fs18\\margl720\\margr720\\margt720\\margb720 ${body}}`
+  return `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Microsoft YaHei;}}\\f0\\fs16\\margl360\\margr360\\margt360\\margb360 ${body}}`
 }
 
 function patchTextFile(file, transform) {
