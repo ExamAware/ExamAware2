@@ -45,6 +45,7 @@ jobs:
         include:
           - name: windows
             runner: [self-hosted, windows, x64, examaware-builder]
+            shell: powershell
             build_script: desktop:build:win:skinned
             eb_cache: C:/Users/user/Projects/.ebcache
             eb_tmp: C:/Users/user/Projects/.ebtmp
@@ -53,6 +54,7 @@ jobs:
           #   build_script: desktop:build:mac
           - name: linux
             runner: ubuntu-latest
+            shell: bash
             build_script: desktop:build:linux
             eb_cache: /tmp/eb-cache
             eb_tmp: /tmp/eb-tmp
@@ -75,13 +77,13 @@ jobs:
           if (-not (Test-Path (Join-Path $nodeDir 'node.exe'))) {
             throw "fnm Node 22.22.1 not found at $nodeDir"
           }
-          Add-Content -Path $env:GITHUB_PATH -Value $nodeDir
-          "FNM_DIR=C:\Users\user\AppData\Roaming\fnm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "NIUNIU_HOME=$env:NIUNIU_HOME_VAR" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "NIUNIU_OVERLAY=$env:NIUNIU_OVERLAY_VAR" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "HTTP_PROXY=$env:BUILD_PROXY" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "HTTPS_PROXY=$env:BUILD_PROXY" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "NIUNIU_REQUIRE_SKINNED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Add-Content -Path $env:GITHUB_PATH -Value $nodeDir -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "FNM_DIR=C:\Users\user\AppData\Roaming\fnm" -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "NIUNIU_HOME=$env:NIUNIU_HOME_VAR" -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "NIUNIU_OVERLAY=$env:NIUNIU_OVERLAY_VAR" -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "HTTP_PROXY=$env:BUILD_PROXY" -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "HTTPS_PROXY=$env:BUILD_PROXY" -Encoding ascii
+          Add-Content -Path $env:GITHUB_ENV -Value "NIUNIU_REQUIRE_SKINNED=1" -Encoding ascii
           if ([string]::IsNullOrWhiteSpace($env:NIUNIU_HOME_VAR) -or -not (Test-Path (Join-Path $env:NIUNIU_HOME_VAR 'package.py'))) {
             throw "NIUNIU_HOME is not set or does not contain package.py; refusing to build without the licensed framework"
           }
@@ -105,12 +107,15 @@ jobs:
 
       - name: Verify pnpm
         if: matrix.name != 'windows'
+        shell: bash
         run: pnpm --version
 
       - name: Force git to use HTTPS for GitHub
+        shell: ${{ matrix.shell }}
         run: 'git config --global url."https://github.com/".insteadOf git@github.com:'
 
       - name: Make pnpm non-interactive
+        shell: ${{ matrix.shell }}
         run: pnpm config set yes true
 
       - name: Diagnose pnpm path (Windows)
@@ -120,7 +125,8 @@ jobs:
           Write-Host "PATH=$Env:PATH"
           Write-Host "PNPM_HOME=$Env:PNPM_HOME"
           Write-Host "npm_execpath=$Env:npm_execpath"
-          where.exe pnpm* || cmd /c "where pnpm*"
+          where.exe pnpm*
+          if ($LASTEXITCODE -ne 0) { cmd /c "where pnpm*" }
 
       - name: Get pnpm store directory (Windows)
         id: pnpm-store-win
@@ -128,7 +134,7 @@ jobs:
         shell: powershell
         run: |
           $store = & pnpm.cmd store path --silent
-          "store_path=$store" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "store_path=$store" -Encoding ascii
 
       - name: Get pnpm store directory (Linux)
         id: pnpm-store
@@ -168,29 +174,37 @@ jobs:
 
       - name: Install system dependencies (Linux)
         if: matrix.name == 'linux'
+        shell: bash
         run: |
           sudo apt-get update
           sudo apt-get install -y libarchive-tools
 
       - name: Install dependencies
+        shell: ${{ matrix.shell }}
         run: pnpm install --frozen-lockfile
 
       - name: Build rpc package
+        shell: ${{ matrix.shell }}
         run: pnpm rpc:build
 
       - name: Build core package
+        shell: ${{ matrix.shell }}
         run: pnpm core:build
 
       - name: Build player package
+        shell: ${{ matrix.shell }}
         run: pnpm player:build
 
       - name: Build plugin SDK
+        shell: ${{ matrix.shell }}
         run: pnpm --filter @dsz-examaware/plugin-sdk build
 
       - name: Build control protocol
+        shell: ${{ matrix.shell }}
         run: pnpm control:protocol:build
 
       - name: Build desktop application
+        shell: ${{ matrix.shell }}
         run: pnpm ${{ matrix.build_script }}
 
       - name: Verify skinned installer artifact (Windows)
