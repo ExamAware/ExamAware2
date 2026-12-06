@@ -45,7 +45,6 @@ jobs:
         include:
           - name: windows
             runner: [self-hosted, windows, x64, examaware-builder]
-            shell: powershell
             build_script: desktop:build:win:skinned
             eb_cache: C:/Users/user/Projects/.ebcache
             eb_tmp: C:/Users/user/Projects/.ebtmp
@@ -54,7 +53,6 @@ jobs:
           #   build_script: desktop:build:mac
           - name: linux
             runner: ubuntu-latest
-            shell: bash
             build_script: desktop:build:linux
             eb_cache: /tmp/eb-cache
             eb_tmp: /tmp/eb-tmp
@@ -111,11 +109,11 @@ jobs:
         run: pnpm --version
 
       - name: Force git to use HTTPS for GitHub
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: 'git config --global url."https://github.com/".insteadOf git@github.com:'
 
       - name: Make pnpm non-interactive
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm config set yes true
 
       - name: Diagnose pnpm path (Windows)
@@ -180,31 +178,31 @@ jobs:
           sudo apt-get install -y libarchive-tools
 
       - name: Install dependencies
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm install --frozen-lockfile
 
       - name: Build rpc package
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm rpc:build
 
       - name: Build core package
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm core:build
 
       - name: Build player package
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm player:build
 
       - name: Build plugin SDK
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm --filter @dsz-examaware/plugin-sdk build
 
       - name: Build control protocol
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm control:protocol:build
 
       - name: Build desktop application
-        shell: ${{ matrix.shell }}
+        shell: bash
         run: pnpm ${{ matrix.build_script }}
 
       - name: Verify skinned installer artifact (Windows)
