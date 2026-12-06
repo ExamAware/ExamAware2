@@ -76,6 +76,7 @@ jobs:
             throw "fnm Node 22.22.1 not found at $nodeDir"
           }
           Add-Content -Path $env:GITHUB_PATH -Value $nodeDir -Encoding ascii
+          Add-Content -Path $env:GITHUB_PATH -Value 'C:\Program Files\Git\bin' -Encoding ascii
           Add-Content -Path $env:GITHUB_ENV -Value "FNM_DIR=C:\Users\user\AppData\Roaming\fnm" -Encoding ascii
           Add-Content -Path $env:GITHUB_ENV -Value "NIUNIU_HOME=$env:NIUNIU_HOME_VAR" -Encoding ascii
           Add-Content -Path $env:GITHUB_ENV -Value "NIUNIU_OVERLAY=$env:NIUNIU_OVERLAY_VAR" -Encoding ascii
