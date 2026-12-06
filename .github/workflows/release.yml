@@ -65,7 +65,7 @@ jobs:
       # injects the licensed-machine framework paths from repository variables.
       - name: Configure self-hosted Windows toolchain
         if: matrix.name == 'windows'
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         env:
           NIUNIU_HOME_VAR: ${{ vars.NIUNIU_HOME }}
           NIUNIU_OVERLAY_VAR: ${{ vars.NIUNIU_OVERLAY }}
@@ -118,7 +118,7 @@ jobs:
 
       - name: Diagnose pnpm path (Windows)
         if: matrix.name == 'windows'
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         run: |
           Write-Host "PATH=$Env:PATH"
           Write-Host "PNPM_HOME=$Env:PNPM_HOME"
@@ -129,7 +129,7 @@ jobs:
       - name: Get pnpm store directory (Windows)
         id: pnpm-store-win
         if: matrix.name == 'windows'
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         run: |
           $store = & pnpm.cmd store path --silent
           Add-Content -Path $env:GITHUB_OUTPUT -Value "store_path=$store" -Encoding ascii
@@ -151,7 +151,7 @@ jobs:
 
       - name: Ensure electron-builder cache dirs (Windows)
         if: matrix.name == 'windows'
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         run: |
           New-Item -ItemType Directory -Force -Path "$Env:ELECTRON_BUILDER_CACHE" | Out-Null
           New-Item -ItemType Directory -Force -Path "$Env:ELECTRON_BUILDER_TMPDIR" | Out-Null
@@ -207,7 +207,7 @@ jobs:
 
       - name: Verify skinned installer artifact (Windows)
         if: matrix.name == 'windows'
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         run: |
           $out = 'packages/desktop/out'
           $installers = @(Get-ChildItem -Path $out -Filter 'ExamAware-*-setup.exe' -File -ErrorAction SilentlyContinue)
