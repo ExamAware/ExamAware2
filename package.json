@@ -50,7 +50,8 @@
     "docs:build": "vuepress-vite build docs",
     "docs:clean-dev": "vuepress-vite dev docs --clean-cache",
     "docs:dev": "vuepress-vite dev docs",
-    "docs:update-package": "pnpm dlx vp-update"
+    "docs:update-package": "pnpm dlx vp-update",
+    "desktop:build:win:skinned": "pnpm --filter @dsz-examaware/desktop build:win:skinned"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.2.0",
