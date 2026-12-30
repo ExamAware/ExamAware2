@@ -6,6 +6,8 @@ import type { ExamInfo, PlayerConfig, PlayerEventHandlers, PlayerState } from '.
 import type { TimeProvider, IExamConfigService } from './interfaces';
 import type { IReminderService } from './reminder';
 
+const POST_EXAM_SWITCH_DELAY_MS = 60_000;
+
 export class ExamPlayerCore {
   readonly state = ref<PlayerState>({
     currentExamIndex: 0,
@@ -182,9 +184,9 @@ export class ExamPlayerCore {
       },
       onExamEnd: (exam: ExamInfo) => {
         this.currentTime.value = this.timeProvider.getCurrentTime();
-        this.updateCurrentExam();
         this.events.onExamEnd?.(exam);
         this.reminder?.showColorfulAlert({ title: '考试结束', themeBaseColor: '#ff3b30' });
+        this.updateCurrentExam();
       },
       onExamAlert: (exam: ExamInfo, alertTime: number) => {
         this.events.onExamAlert?.(exam, alertTime);
@@ -211,16 +213,29 @@ export class ExamPlayerCore {
     if (inProgressIndex >= 0) {
       targetIndex = inProgressIndex;
     } else {
-      const nextIndex = sorted.findIndex(
-        (exam) => this.currentTime.value < this.configSvc.parse(exam.start).getTime()
-      );
-      if (nextIndex >= 0) targetIndex = nextIndex;
+      const recentlyEndedIndex = sorted.findIndex((exam) => {
+        const end = this.configSvc.parse(exam.end).getTime();
+        return (
+          this.currentTime.value >= end && this.currentTime.value < end + POST_EXAM_SWITCH_DELAY_MS
+        );
+      });
+      if (recentlyEndedIndex >= 0) {
+        targetIndex = recentlyEndedIndex;
+      } else {
+        const nextIndex = sorted.findIndex(
+          (exam) => this.currentTime.value < this.configSvc.parse(exam.start).getTime()
+        );
+        if (nextIndex >= 0) targetIndex = nextIndex;
+      }
     }
     const oldIndex = this.state.value.currentExamIndex;
     const oldExam = sorted[oldIndex];
     if (oldExam?.end) {
       const endMs = this.configSvc.parse(oldExam.end).getTime();
-      if (this.currentTime.value >= endMs && oldIndex < sorted.length - 1) {
+      if (
+        this.currentTime.value >= endMs + POST_EXAM_SWITCH_DELAY_MS &&
+        oldIndex < sorted.length - 1
+      ) {
         targetIndex = Math.max(targetIndex, oldIndex + 1);
       }
     }

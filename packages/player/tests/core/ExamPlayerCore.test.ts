@@ -176,3 +176,87 @@ describe('ExamPlayerCore time listener lifecycle', () => {
     core.stop();
   });
 });
+
+describe('ExamPlayerCore post-exam auto-switch delay', () => {
+  it('keeps the ended exam active for 1 minute before switching to the next upcoming exam', () => {
+    vi.useFakeTimers();
+    let now = parseDateTime('2026-07-11T09:59:55').getTime();
+    const onExamEnd = vi.fn();
+    const onExamSwitch = vi.fn();
+    const core = new ExamPlayerCore(
+      null,
+      { roomNumber: '101' },
+      { getCurrentTime: () => now },
+      { onExamEnd, onExamSwitch },
+      configService
+    );
+
+    core.updateConfig(unsortedConfig);
+    onExamSwitch.mockClear();
+
+    // Advance to exact end of first exam (10:00:00)
+    now = parseDateTime('2026-07-11T10:00:00').getTime();
+    vi.advanceTimersByTime(5_000);
+
+    expect(onExamEnd).toHaveBeenCalledTimes(1);
+    expect(onExamEnd).toHaveBeenCalledWith(early);
+    expect(core.currentExam.value?.name).toBe('early');
+    expect(core.examStatus.value.status).toBe('completed');
+    expect(onExamSwitch).not.toHaveBeenCalled();
+
+    // Still within 1-minute grace window at 10:00:59
+    now = parseDateTime('2026-07-11T10:00:59').getTime();
+    core.currentTime.value = now;
+    core.updateCurrentExam();
+    expect(core.currentExam.value?.name).toBe('early');
+    expect(onExamSwitch).not.toHaveBeenCalled();
+
+    // At 10:01:00 (1 minute after end), switches to the next exam
+    now = parseDateTime('2026-07-11T10:01:00').getTime();
+    core.currentTime.value = now;
+    core.updateCurrentExam();
+    expect(core.currentExam.value?.name).toBe('late');
+    expect(onExamSwitch).toHaveBeenCalledTimes(1);
+    expect(onExamSwitch).toHaveBeenCalledWith(early, late);
+
+    core.stop();
+  });
+
+  it('switches immediately if the next exam is already in progress when the previous exam ends', () => {
+    vi.useFakeTimers();
+    const backToBack: ExamConfig = {
+      examName: 'BackToBack',
+      message: '',
+      examInfos: [
+        early,
+        {
+          name: 'immediate',
+          start: '2026-07-11T10:00:00',
+          end: '2026-07-11T11:00:00',
+          alertTime: 10
+        }
+      ]
+    };
+    let now = parseDateTime('2026-07-11T09:59:55').getTime();
+    const onExamEnd = vi.fn();
+    const onExamSwitch = vi.fn();
+    const core = new ExamPlayerCore(
+      null,
+      { roomNumber: '101' },
+      { getCurrentTime: () => now },
+      { onExamEnd, onExamSwitch },
+      configService
+    );
+
+    core.updateConfig(backToBack);
+    onExamSwitch.mockClear();
+
+    now = parseDateTime('2026-07-11T10:00:00').getTime();
+    vi.advanceTimersByTime(5_000);
+
+    expect(onExamEnd).toHaveBeenCalledTimes(1);
+    expect(core.currentExam.value?.name).toBe('immediate');
+    expect(onExamSwitch).toHaveBeenCalledTimes(1);
+    core.stop();
+  });
+});
