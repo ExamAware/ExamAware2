@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["node", "electron-vite/node"],
+    "baseUrl": ".",
+    "paths": {
+      "@liinokit/contracts": ["../../packages/liinokit/contracts/src/index.ts"],
+      "@liinokit/host": ["../../packages/liinokit/host/src/index.ts"],
+      "@liinokit/electron-adapter": ["../../packages/liinokit/electron-adapter/src/index.ts"]
+    }
+  },
+  "include": ["electron.vite.config.ts", "src/main/**/*.ts"]
+}
