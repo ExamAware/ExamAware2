@@ -7,13 +7,13 @@ ExamAware 插件可打包为 `.ea2x`，便于在目标设备快速安装。
 ```bash
 # 在插件根目录执行：确保产物已构建，然后打包
 pnpm build
+pnpm exec pack-examaware-plugin
+# 官方模板也可一步完成构建与打包
 pnpm pack
-# 或直接调用 SDK 提供的打包脚本
-pnpm dlx @dsz-examaware/plugin-sdk pack-examaware-plugin
 ```
 
 - 打包脚本必须在包含 `package.json`（带有 `examaware` 字段）的插件根目录运行，且 `dist/` 已存在。
-- 无需传参：输出文件固定为 `dist/<插件名>-<版本>.ea2x`。
+- 无需传参：输出文件固定为 `dist/<插件的非作用域名称>-<版本>.ea2x`。
 
 ## 包内结构
 

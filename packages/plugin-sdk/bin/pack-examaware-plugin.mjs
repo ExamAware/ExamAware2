@@ -55,14 +55,16 @@ async function main() {
     archive.file(readmePath, { name: 'README.md' });
   }
 
+  const schemaPath = resolveSchemaPath(cwd, pkg.examaware);
+  const schemaArchivePath = schemaPath ? path.relative(cwd, schemaPath) : null;
   const licensePath = findLicense(cwd);
   if (licensePath) {
-    archive.file(licensePath, { name: 'LICENSE' });
+    const archiveName =
+      schemaArchivePath?.toLowerCase() === 'license' ? path.basename(licensePath) : 'LICENSE';
+    archive.file(licensePath, { name: archiveName });
   }
-
-  const schemaPath = resolveSchemaPath(cwd, pkg.examaware);
-  if (schemaPath) {
-    archive.file(schemaPath, { name: path.relative(cwd, schemaPath) });
+  if (schemaPath && schemaArchivePath) {
+    archive.file(schemaPath, { name: schemaArchivePath });
   }
 
   archive.glob(
@@ -94,9 +96,14 @@ function findLicense(cwd) {
     .readdirSync(cwd, { withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name)
-    .filter((name) => /^licen[sc]e(?:\..+)?$/i.test(name))
+    .filter((name) => /^(?:licen[sc]e|copying)(?:\..+)?$/i.test(name))
     .sort((a, b) => {
-      const rank = (name) => (name.toLowerCase() === 'license' ? 0 : 1);
+      const rank = (name) => {
+        const lower = name.toLowerCase();
+        if (lower === 'license') return 0;
+        if (lower.startsWith('licen')) return 1;
+        return 2;
+      };
       return rank(a) - rank(b) || a.localeCompare(b);
     });
   return candidates.length > 0 ? path.join(cwd, candidates[0]) : null;

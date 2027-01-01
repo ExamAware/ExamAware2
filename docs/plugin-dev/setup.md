@@ -41,35 +41,23 @@ pnpm -v   # 输出 10.x
 
 ## 3. 初始化一个插件项目
 
-### 方式 A：拷贝仓库里的示例插件（推荐）
-
-现成的 V2 示例在 `packages/desktop/plugins/examaware-plugin-example`（main + renderer 双入口、设置页、权限声明都齐全）。整个拷走当起点：
-
-```bash
-cp -r packages/desktop/plugins/examaware-plugin-example ~/dev/my-plugin
-cd ~/dev/my-plugin
-```
-
-然后改四样东西：
-
-- `package.json` 的 `name`（换成你自己的包名）
-- `examaware.displayName` 和 `description`
-- `examaware.settings.namespace`（默认跟包名走）
-- `@dsz-examaware/plugin-sdk` 的版本：示例里写的是 `workspace:*`（只能在仓库内用），拷出仓库后要改成正式版本，例如 `"@dsz-examaware/plugin-sdk": "^1.5.0"`，然后重新 `pnpm install`。
-
-### 方式 B：用 CLI 生成
+### 方式 A：用 CLI 生成（推荐）
 
 ```bash
 pnpm dlx create-examaware-plugin my-plugin
-```
-
-> 提醒：SDK 内置模板历史上出过跑不起来的问题，CLI 生成的项目如果加载报错，直接走方式 A 拷贝示例。
-
-装依赖：
-
-```bash
+cd my-plugin
 pnpm install
 ```
+
+### 方式 B：复制仓库中的官方模板
+
+```bash
+cp -r packages/plugin-template/template ~/dev/my-plugin
+cd ~/dev/my-plugin
+pnpm install
+```
+
+复制后修改 `package.json` 中的 `name`、`examaware.displayName`、`description` 和 `examaware.settings.namespace`。
 
 ### manifest 里最关键的几行
 
@@ -105,7 +93,7 @@ pnpm install
 ```bash
 pnpm dev         # = vite build --watch × 2（监听模式，改代码自动重建）
 pnpm build       # 一次性构建
-pnpm pack-ea2x   # 构建 + 打成 .ea2x 安装包（模板里叫 pnpm pack）
+pnpm pack       # 构建 + 打成 .ea2x 安装包
 ```
 
 - 产物尽量**自包含**：第三方依赖（包括 plugin-sdk、vue）直接打进包里，只把 electron 和 Node 内置模块 external 掉。这样插件不依赖应用里装了什么。
@@ -120,12 +108,12 @@ pnpm pack-ea2x   # 构建 + 打成 .ea2x 安装包（模板里叫 pnpm pack）
 
 ## 6. 常用命令速查
 
-| 命令             | 干什么                                |
-| ---------------- | ------------------------------------- |
-| `pnpm install`   | 装依赖                                |
-| `pnpm dev`       | 监听模式构建 main + renderer          |
-| `pnpm build`     | 一次性构建                            |
-| `pnpm pack-ea2x` | 构建 + 打 .ea2x 包（模板里叫 `pack`） |
-| `pnpm lint`      | 类型检查（vue-tsc --noEmit）          |
+| 命令           | 干什么                       |
+| -------------- | ---------------------------- |
+| `pnpm install` | 装依赖                       |
+| `pnpm dev`     | 监听模式构建 main + renderer |
+| `pnpm build`   | 一次性构建                   |
+| `pnpm pack`    | 构建 + 打 .ea2x 包           |
+| `pnpm lint`    | 类型检查（vue-tsc --noEmit） |
 
 下一篇：[打包与分发](./packaging)，把插件打成 `.ea2x` 给别的机器装。

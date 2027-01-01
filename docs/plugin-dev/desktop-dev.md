@@ -114,7 +114,7 @@ pnpm test                                          # 全仓 vitest
 
 ## 5. 内置插件目录
 
-`packages/desktop/plugins/` 是应用内置/示例插件目录，dev 模式下被直接扫描加载（**不复制**）。`examaware-plugin-example` 是 V2 插件的现成参考。注意 `pnpm-workspace.yaml` 把 `packages/desktop/plugins/*` 也纳入了 workspace，可以单独 `pnpm --filter <plugin名> dev` 开发某个示例插件。
+`packages/desktop/plugins/` 是本地开发示例插件目录，内容被 Git 忽略，dev 模式下被直接扫描加载（**不复制**）。完整的 V2 插件模板以 `packages/plugin-template/template` 为准。`pnpm-workspace.yaml` 把 `packages/desktop/plugins/*` 也纳入了 workspace，本地放入的示例插件可以单独 `pnpm --filter <plugin名> dev` 开发。
 
 ## 6. 构建与打包
 

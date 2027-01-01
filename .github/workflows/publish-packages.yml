@@ -127,6 +127,16 @@ jobs:
         if: steps.publish-check.outputs.publish == 'true'
         run: |
           set -euo pipefail
+          tmpdir="$(mktemp -d)"
+          license_copies=()
+          cleanup() {
+            rm -rf "$tmpdir"
+            if ((${#license_copies[@]} > 0)); then
+              rm -f -- "${license_copies[@]}"
+            fi
+          }
+          trap cleanup EXIT
+
           PACK_ORDER=(
             "@dsz-examaware/rpc"
             "@dsz-examaware/core"
@@ -140,42 +150,45 @@ jobs:
               *" ${pkg} "*) ;;
               *) echo "$pkg: unchanged, skipping"; continue ;;
             esac
-            pack_dir=$(mktemp -d)
+            pack_dir="$tmpdir/${pkg##*/}"
+            mkdir -p "$pack_dir"
+            package_dir="$(pnpm --filter "$pkg" exec node -p 'process.cwd()')"
+            package_license="$package_dir/LICENSE"
+            if [[ -f "$GITHUB_WORKSPACE/LICENSE" && ! -e "$package_license" ]]; then
+              cp "$GITHUB_WORKSPACE/LICENSE" "$package_license"
+              license_copies+=("$package_license")
+            fi
             pnpm --filter "$pkg" pack --pack-destination "$pack_dir"
-            tgz=$(find "$pack_dir" -maxdepth 1 -name '*.tgz' -print -quit)
-            if [ -z "$tgz" ]; then
-              echo "No tarball produced for $pkg" >&2
+            shopt -s nullglob
+            tarballs=("$pack_dir"/*.tgz)
+            shopt -u nullglob
+            if [[ "${#tarballs[@]}" -ne 1 ]]; then
+              echo "Expected one tarball for $pkg, found ${#tarballs[@]}" >&2
               exit 1
             fi
-            TGZ="$tgz" PKG="$pkg" node -e '
-          const { execFileSync } = require("node:child_process");
-          const tgz = process.env.TGZ;
-          const pkg = process.env.PKG;
-          const manifest = JSON.parse(
-            execFileSync("tar", ["-xOf", tgz, "package/package.json"], { encoding: "utf8" })
-          );
-          const dependencyFields = [
-            "dependencies",
-            "optionalDependencies",
-            "peerDependencies",
-            "devDependencies"
-          ];
-          for (const field of dependencyFields) {
-            for (const [name, value] of Object.entries(manifest[field] || {})) {
-              if (typeof value === "string" && value.startsWith("workspace:")) {
-                console.error(pkg + ": " + field + "." + name + " still uses workspace protocol (" + value + ")");
+            tarball="${tarballs[0]}"
+            TGZ="$tarball" PKG="$pkg" node -e '
+              const { execFileSync } = require("node:child_process");
+              const tgz = process.env.TGZ;
+              const pkg = process.env.PKG;
+              const manifest = JSON.parse(
+                execFileSync("tar", ["-xOf", tgz, "package/package.json"], { encoding: "utf8" })
+              );
+              for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+                for (const [name, value] of Object.entries(manifest[field] || {})) {
+                  if (typeof value === "string" && value.startsWith("workspace:")) {
+                    console.error(`${pkg}: ${field}.${name} still uses workspace protocol (${value})`);
+                    process.exit(1);
+                  }
+                }
+              }
+              const entries = execFileSync("tar", ["-tf", tgz], { encoding: "utf8" })
+                .split(/\r?\n/)
+                .map((entry) => entry.replace(/^\.\//, ""));
+              if (!entries.includes("package/LICENSE")) {
+                console.error(`${pkg}: tarball is missing package/LICENSE`);
                 process.exit(1);
               }
-            }
-          }
-          const entries = execFileSync("tar", ["-tf", tgz], { encoding: "utf8" })
-            .split(/\r?\n/)
-            .map((entry) => entry.replace(/^\.\//, ""));
-          if (!entries.includes("package/LICENSE")) {
-            console.error(pkg + ": tarball is missing package/LICENSE");
-            process.exit(1);
-          }
-          '
-            npm publish "$tgz" --access public --provenance --tag latest --registry https://registry.npmjs.org/
-            rm -rf "$pack_dir"
+            '
+            npm publish "$tarball" --access public --provenance --tag latest --registry https://registry.npmjs.org/
           done

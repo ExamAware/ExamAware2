@@ -1,5 +1,7 @@
 # HarmonyOS PC (OHOS) 开发指南
 
+本文档使用AI生成，建议喂给Agent阅读或者作为参考资料。
+
 桌面端采用多目标架构：共享业务代码只依赖平台能力声明，具体平台差异集中在主进程平台适配层、预加载桥接与插件 SDK 能力契约中。标准 Electron 平台行为保持不变，HarmonyOS PC 使用同一套桌面构建产物。
 
 HarmonyOS 原生工程采用“应用覆盖层 + 本地 vendor 缓存 + 生成工作区”的方式管理：仓库只跟踪 ExamAware 的应用级覆盖文件，不跟踪上游 Electron OHOS 框架源码和二进制。
