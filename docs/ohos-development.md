@@ -147,7 +147,7 @@ pnpm ohos:dev
 
 说明：
 
-- `pnpm ohos:prepare` 对应 `packages/desktop/scripts/prepare-ohos-project.mjs`：优先定位本地 vendor（`.env.local` 覆盖、仓库 `.vendor-cache` 归档/解压缓存或 OS 缓存）；都没有时按 `vendor.json`（或 `OHOS_VENDOR_URL`/`OHOS_VENDOR_URLS`）自动下载归档到缓存（设置 `OHOS_VENDOR_OFFLINE=1` 时跳过），校验 SHA-256 后解压并复制 vendor + 覆盖层到 `platform/ohos/.workspace/ohos_hap`；若 `OHOS_HAP_PATH` 指向已存在工作区则直接复用。支持 `--archive <path>`、`--vendor-dir <path>` 与 `--force`。
+- `pnpm ohos:prepare` 对应 `packages/desktop/scripts/prepare-ohos-project.mjs`：优先定位本地 vendor（`.env.local` 覆盖、仓库 `.vendor-cache` 归档/解压缓存或 OS 缓存）；都没有时按 `vendor.json`（或 `OHOS_VENDOR_URL`/`OHOS_VENDOR_URLS`）自动下载归档到缓存（设置 `OHOS_VENDOR_OFFLINE=1` 时跳过），校验 SHA-256 后解压并复制 vendor + 覆盖层到 `platform/ohos/.workspace/ohos_hap`。默认复用 vendor 版本与覆盖层摘要均匹配的工作区，不需要 vendor 缓存或网络；vendor/覆盖层变化或 `--force` 才刷新。刷新时先停止 DevEco Run/编译，完成后在 DevEco Studio 重新加载项目。支持 `--archive <path>`、`--vendor-dir <path>` 与 `--force`。
 - `pnpm ohos:sync` 先执行 `prepare:ohos`，再将桌面解包应用同步到 `<workspace>/web_engine/src/main/resources/resfile/resources/app`。
 - `pnpm ohos:build` 依次执行 `electron-vite build`、`prepare:package`、`prepare:ohos`、`electron-builder --dir --config.asar=false --config.directories.output=out/hmos` 与资源同步。
 - `pnpm ohos:build:hap` 在 `build:hmos` 之后运行 `scripts/build-hmos-hap.mjs`，先在生成工作区调用 DevEco `ohpm install --all`（Windows 为 `ohpm.bat`）生成 `oh_modules`，再调用 `hvigorw`（Windows 为 `hvigorw.bat`）执行 `assembleHap`，并将未签名 HAP 重命名到 `<workspace>/electron/build/default/outputs/default/examaware-harmonyos-pc-unsigned.hap`。

@@ -24,6 +24,7 @@ const manifestPath = path.join(ohosRoot, 'vendor.json')
 const overlayRoot = path.join(ohosRoot, 'app', 'ohos_hap')
 const repoVendorCache = path.join(ohosRoot, '.vendor-cache')
 const defaultWorkspaceRoot = path.join(ohosRoot, '.workspace', 'ohos_hap')
+const workspaceMarkerName = '.examaware-ohos-workspace.json'
 const osVendorCacheRoot = path.join(os.homedir(), '.cache', 'examaware', 'ohos')
 
 const requiredWorkspaceFiles = [
@@ -113,6 +114,63 @@ async function isPreparedWorkspace(dir) {
     }
   }
   return true
+}
+
+async function hashOverlayFiles(root) {
+  const files = []
+  async function collect(directory, relative = '') {
+    const entries = await fs.readdir(directory, { withFileTypes: true })
+    entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    for (const entry of entries) {
+      const relativePath = relative ? path.join(relative, entry.name) : entry.name
+      const absolutePath = path.join(directory, entry.name)
+      if (entry.isDirectory()) {
+        await collect(absolutePath, relativePath)
+      } else if (entry.isFile()) {
+        files.push({ relativePath: relativePath.replaceAll(path.sep, '/'), absolutePath })
+      } else {
+        throw new Error(`Unsupported OHOS overlay entry: ${absolutePath}`)
+      }
+    }
+  }
+  await collect(root)
+  const hash = createHash('sha256')
+  for (const file of files) {
+    const contents = await fs.readFile(file.absolutePath)
+    hash.update(String(Buffer.byteLength(file.relativePath)))
+    hash.update(':')
+    hash.update(file.relativePath)
+    hash.update(':')
+    hash.update(String(contents.length))
+    hash.update(':')
+    hash.update(contents)
+  }
+  return hash.digest('hex')
+}
+
+async function getWorkspaceMarker(target) {
+  try {
+    return JSON.parse(await fs.readFile(path.join(target, workspaceMarkerName), 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+async function isCurrentWorkspace(target, manifest, overlayDigest) {
+  if (!(await isPreparedWorkspace(target))) return false
+  const marker = await getWorkspaceMarker(target)
+  if (
+    marker?.vendorVersion !== manifest.version ||
+    marker?.overlayDigest !== overlayDigest
+  ) {
+    return false
+  }
+  try {
+    await validateWorkspace(target)
+    return true
+  } catch {
+    return false
+  }
 }
 
 async function sha256File(file) {
@@ -470,7 +528,7 @@ export async function prepareOhosWorkspace({
   }
 
   const target = resolveOhosWorkspace(env)
-  const customTarget = Boolean(env.OHOS_HAP_PATH?.trim())
+  const overlayDigest = await hashOverlayFiles(overlayRoot)
   const sourceMode = env.OHOS_VENDOR_DIR?.trim()
     ? 'extracted vendor directory'
     : env.OHOS_VENDOR_ARCHIVE?.trim()
@@ -480,10 +538,20 @@ export async function prepareOhosWorkspace({
         : 'automatic cache or download'
   ui.header([`Vendor ${manifest.version}`, `Workspace ${target}`, `Source ${sourceMode}`])
 
-  if (customTarget && !force && (await isPreparedWorkspace(target))) {
-    ui.info(`Using existing OHOS_HAP_PATH workspace: ${target}`)
-    ui.success('Workspace is ready', [`Workspace: ${target}`], ['pnpm ohos:sync', 'pnpm ohos:build:hap'])
+  if (!force && (await isCurrentWorkspace(target, manifest, overlayDigest))) {
+    ui.success('Reusing current HarmonyOS workspace', [`Workspace: ${target}`, `Vendor: ${manifest.version}`], [
+      'pnpm ohos:sync',
+      'pnpm ohos:build:hap'
+    ])
     return target
+  }
+
+  if (existsSync(target)) {
+    ui.panel('Workspace refresh', [
+      `Refreshing generated files in ${target}`,
+      'Stop DevEco Run and avoid compiling while files are refreshed.',
+      'Reload the project in DevEco Studio after refresh.'
+    ])
   }
 
   const sourceStep = ui.startStep('Resolve vendor source')
@@ -546,6 +614,10 @@ export async function prepareOhosWorkspace({
     await fs.rm(appPlaceholder, { recursive: true, force: true })
     await fs.mkdir(appPlaceholder, { recursive: true })
     await validateWorkspace(target)
+    await fs.writeFile(
+      path.join(target, workspaceMarkerName),
+      `${JSON.stringify({ vendorVersion: manifest.version, overlayDigest }, null, 2)}\n`
+    )
     overlayStep.succeed()
   } catch (error) {
     overlayStep.fail(error instanceof Error ? error.message : String(error))
@@ -561,7 +633,9 @@ export async function prepareOhosWorkspace({
 
 export async function ensureOhosWorkspace({ env = process.env } = {}) {
   const target = resolveOhosWorkspace(env)
-  if (await isPreparedWorkspace(target)) return target
+  const manifest = await loadVendorManifest()
+  const overlayDigest = await hashOverlayFiles(overlayRoot)
+  if (await isCurrentWorkspace(target, manifest, overlayDigest)) return target
   return prepareOhosWorkspace({ env })
 }
 
@@ -569,7 +643,7 @@ const USAGE = `Usage:
   node packages/desktop/scripts/prepare-ohos-project.mjs [options]
 
 Options:
-  --force              Rebuild the generated workspace even if it already exists
+  --force              Refresh the generated workspace even if it is already current
   --archive <path>     Use this vendor archive (same as OHOS_VENDOR_ARCHIVE)
   --vendor-dir <path>  Use this extracted ohos_hap directory (same as OHOS_VENDOR_DIR)
   -h, --help           Show this help
@@ -580,6 +654,8 @@ the archive is downloaded automatically to the vendor cache unless
 OHOS_VENDOR_OFFLINE=1 is set.
 Terminal output is plain automatically in CI, non-TTY, TERM=dumb, or with NO_COLOR.
 Set FORCE_COLOR=1 to force ANSI color, or EXAMAWARE_UI=plain for stable plain output.
+Current workspaces are reused; vendor or overlay changes and --force trigger refresh.
+Stop DevEco Run while refreshing, then reload the project in DevEco Studio.
 `
 
 function parseCliArgs(argv) {

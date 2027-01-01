@@ -297,5 +297,51 @@ describe('OHOS workspace refresh', () => {
     expect(readFileSync(join(workspace, 'AppScope/app.json5'), 'utf8')).toContain(
       'org.examaware.desktop2'
     )
+    expect(
+      JSON.parse(readFileSync(join(workspace, '.examaware-ohos-workspace.json'), 'utf8'))
+    ).toMatchObject({ vendorVersion: expect.any(String), overlayDigest: expect.any(String) })
+  })
+
+  it('reuses a current workspace without vendor access or rewriting generated files', async () => {
+    const root = createTempDir()
+    const vendor = join(root, 'vendor')
+    const workspace = join(root, 'workspace')
+    writePreparedVendor(vendor)
+    const sourceEnv = { OHOS_VENDOR_DIR: vendor, OHOS_HAP_PATH: workspace }
+    await prepareOhosWorkspace({ env: sourceEnv })
+    const sentinel = join(workspace, 'keep-on-reuse.txt')
+    writeFileSync(sentinel, 'preserved')
+    const appConfig = join(workspace, 'AppScope/app.json5')
+    const originalMtime = statSync(appConfig).mtimeMs
+
+    await expect(
+      prepareOhosWorkspace({
+        env: { OHOS_HAP_PATH: workspace, OHOS_VENDOR_OFFLINE: '1' }
+      })
+    ).resolves.toBe(workspace)
+
+    expect(readFileSync(sentinel, 'utf8')).toBe('preserved')
+    expect(statSync(appConfig).mtimeMs).toBe(originalMtime)
+  })
+
+  it('refreshes when the recorded overlay digest is stale', async () => {
+    const root = createTempDir()
+    const vendor = join(root, 'vendor')
+    const workspace = join(root, 'workspace')
+    writePreparedVendor(vendor)
+    const env = { OHOS_VENDOR_DIR: vendor, OHOS_HAP_PATH: workspace }
+    await prepareOhosWorkspace({ env })
+    const originalInode = statSync(workspace).ino
+    const markerPath = join(workspace, '.examaware-ohos-workspace.json')
+    const marker = JSON.parse(readFileSync(markerPath, 'utf8'))
+    writeFileSync(markerPath, JSON.stringify({ ...marker, overlayDigest: 'stale' }))
+    const staleFile = join(workspace, 'stale-generated-file.txt')
+    writeFileSync(staleFile, 'stale')
+
+    await prepareOhosWorkspace({ env })
+
+    expect(statSync(workspace).ino).toBe(originalInode)
+    expect(existsSync(staleFile)).toBe(false)
+    expect(JSON.parse(readFileSync(markerPath, 'utf8')).overlayDigest).not.toBe('stale')
   })
 })

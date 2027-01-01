@@ -52,6 +52,8 @@ load the repo-root `.env.local` automatically (copy `.env.example`; git-ignored)
   extracted cache is reused afterwards.
 - **Integrity:** HTTP redirects are followed, progress is shown, SHA-256 is verified before the
   temporary download is atomically renamed into place, and failures leave no partial archive behind.
+  A current generated workspace is reused; vendor or overlay changes and `--force` refresh it. Stop
+  DevEco Run/compilation before refreshing, then reload the project in DevEco Studio.
 - **Maintainer action:** the GitHub Release asset must be uploaded once by a maintainer (see
   "Publishing the vendor release asset" below). Until it is published, automatic download fails with
   an actionable error and the local sources below still work.
@@ -196,11 +198,11 @@ pnpm ohos:dev
 
 Behavior:
 
-- `pnpm ohos:prepare` always refreshes the default generated workspace from vendor + overlay. It
-  reuses local archives, extracted caches, and explicit overrides first; when none exist it downloads
-  the release archive from `vendor.json` (or `OHOS_VENDOR_URL`/`OHOS_VENDOR_URLS`) unless
-  `OHOS_VENDOR_OFFLINE=1`. If `OHOS_HAP_PATH` points to an existing prepared workspace, it is reused
-  unless `--force` is passed to `node packages/desktop/scripts/prepare-ohos-project.mjs`.
+- `pnpm ohos:prepare` reuses a current generated workspace without resolving or downloading vendor
+  files. A marker records the vendor version and a deterministic digest of overlay paths and contents;
+  missing/stale markers, vendor changes, overlay changes, or `--force` trigger a refresh. Stop DevEco
+  Run/compilation before a refresh, then reload the project in DevEco Studio. The workspace root
+  directory is preserved during refresh, but concurrent file changes can still race.
   `--archive <path>` and `--vendor-dir <path>` override the vendor source for a single run.
 - `pnpm ohos:sync` runs `prepare:ohos` first, then copies the unpacked desktop app from
   `packages/desktop/out/hmos` into
@@ -226,9 +228,8 @@ Build the addon with the OHOS SDK LLVM toolchain (`--target=aarch64-linux-ohos`,
 `-DV8_ENABLE_CHECKS`) and the supplied headers/shim, then place the resulting
 `better_sqlite3.node` into the generated workspace at:
 `<workspace>/electron/libs/arm64-v8a/` and its runtime `node_modules/better-sqlite3/` under
-`<workspace>/web_engine/src/main/resources/resfile/resources/app/node_modules/`. Because
-`pnpm ohos:prepare` recreates the generated workspace, keep custom addon artifacts in the local
-vendor cache or re-apply them after regeneration.
+`<workspace>/web_engine/src/main/resources/resfile/resources/app/node_modules/`. Workspace refreshes replace generated files. Keep custom addon artifacts in the local vendor cache or
+re-apply them after a vendor/overlay refresh or `pnpm ohos:prepare --force`.
 
 ## Known local verification limits
 
