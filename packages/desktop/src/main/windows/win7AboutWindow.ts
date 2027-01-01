@@ -45,6 +45,8 @@ export function openWin7AboutWindow(): boolean {
     width: 440,
     height: 320,
     frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
     resizable: false,
     minimizable: false,
     maximizable: false,

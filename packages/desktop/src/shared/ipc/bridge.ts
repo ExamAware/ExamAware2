@@ -199,7 +199,7 @@ export interface DesktopBridge {
     openCast(): void
     openLogs(): void
     openSettings(page?: string): void
-    openWin7About(): Promise<boolean>
+    openWin7About(options?: { force?: boolean }): Promise<boolean>
     openPluginStore(): void
     openBindControl(): void
     openQuickStart(): void

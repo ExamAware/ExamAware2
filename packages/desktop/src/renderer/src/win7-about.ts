@@ -33,7 +33,7 @@ function openGithub(): void {
 
 const app = document.getElementById('app')
 if (app) {
-  const windowElement = createElement('div', 'window')
+  const windowElement = createElement('div', 'window active')
   const titleBar = createElement('div', 'title-bar')
   const titleText = createElement('div', 'title-bar-text', `${appName} 关于`)
   const titleControls = createElement('div', 'title-bar-controls')

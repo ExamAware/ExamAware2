@@ -1,7 +1,6 @@
 import { performance } from 'node:perf_hooks'
 import { isWindows7Anniversary } from '../shared/win7Anniversary'
 import { getNtpNowMs, syncTimeWithNTP } from './timeSync/ntpClient'
-import { isDevelopmentRuntime } from './runtime/devMode'
 
 // A short, silent check is only attempted when no NTP anchor exists yet.
 const NTP_CHECK_TIMEOUT_MS = 500
@@ -12,8 +11,6 @@ let cachedDecision: { value: boolean; monotonicMs: number } | null = null
 let pendingDecision: Promise<boolean> | null = null
 
 export function shouldOpenDetachedAboutWindow(): Promise<boolean> {
-  // Development builds can exercise the detached About window directly.
-  if (isDevelopmentRuntime) return Promise.resolve(true)
   const now = performance.now()
   if (cachedDecision && now - cachedDecision.monotonicMs < CHECK_CACHE_TTL_MS) {
     return Promise.resolve(cachedDecision.value)

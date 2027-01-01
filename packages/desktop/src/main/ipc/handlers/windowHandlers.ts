@@ -16,6 +16,7 @@ import { windowManager } from '../../windows/windowManager'
 import { shouldOpenDetachedAboutWindow } from '../../aboutWindowTrigger'
 import type { IpcRegistrar } from '../ipcRegistrar'
 import { platform } from '../../platform'
+import { isDevelopmentRuntime } from '../../runtime/devMode'
 
 export function registerWindowHandlers(ipc: IpcRegistrar) {
   ipc.on(ipcChannels.windows.openEditor, (_event, filePath) => createEditorWindow(filePath))
@@ -29,7 +30,11 @@ export function registerWindowHandlers(ipc: IpcRegistrar) {
   })
   ipc.on(ipcChannels.windows.openLogs, () => createLogsWindow())
   ipc.on(ipcChannels.windows.openSettings, (_event, page) => createSettingsWindow(page))
-  ipc.handle(ipcChannels.windows.openWin7About, async () => {
+  ipc.handle(ipcChannels.windows.openWin7About, async (_event, options?: { force?: boolean }) => {
+    if (options?.force === true) {
+      if (!isDevelopmentRuntime) return false
+      return openWin7AboutWindow()
+    }
     if (!(await shouldOpenDetachedAboutWindow())) return false
     return openWin7AboutWindow()
   })

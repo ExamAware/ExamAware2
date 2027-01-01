@@ -3,11 +3,13 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  background: transparent;
 }
 
 body {
   padding: 8px;
   box-sizing: border-box;
+  -webkit-app-region: drag;
 }
 
 .window {
@@ -21,7 +23,10 @@ body {
   user-select: none;
 }
 
-.title-bar-controls button {
+.title-bar-controls,
+.title-bar-controls button,
+.window-body,
+.window-body * {
   -webkit-app-region: no-drag;
 }
 

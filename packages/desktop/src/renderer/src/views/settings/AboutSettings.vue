@@ -15,6 +15,7 @@
         <span>GitHub</span>
       </t-button>
       <t-button size="small" variant="outline" @click="showLicense = true">开源协议</t-button>
+      <component :is="Win7AboutDebugButton" v-if="Win7AboutDebugButton" />
     </div>
 
     <t-dialog
@@ -33,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { defineAsyncComponent, ref, onMounted } from 'vue'
 import logoUrl from '@renderer/assets/logo.svg'
 const DESKTOP_VERSION = ((import.meta as any).env?.VITE_APP_VERSION as string) || ''
 import gplText from '@renderer/assets/licenses/gpl-3.0.txt?raw'
@@ -47,6 +48,9 @@ const gitHash = ref(APP_GIT_HASH_SHORT || 'unknown')
 const showLicense = ref(false)
 const licenseText = ref(gplText)
 const aboutViewMode = ref<'checking' | 'normal'>('checking')
+const Win7AboutDebugButton = import.meta.env.DEV
+  ? defineAsyncComponent(() => import('./Win7AboutDebugButton.vue'))
+  : null
 
 async function openDetachedAbout(): Promise<boolean> {
   try {

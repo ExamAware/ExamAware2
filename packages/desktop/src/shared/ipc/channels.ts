@@ -259,7 +259,9 @@ export const ipcChannels = {
     openCast: sendEndpoint('open-cast-window'),
     openLogs: sendEndpoint('open-logs-window'),
     openSettings: sendEndpoint<[page?: string]>('open-settings-window'),
-    openWin7About: invokeEndpoint<[], boolean>('window:open-win7-about'),
+    openWin7About: invokeEndpoint<[options?: { force?: boolean }], boolean>(
+      'window:open-win7-about'
+    ),
     openBindControl: sendEndpoint('open-bind-control-window'),
     openQuickStart: sendEndpoint('open-quick-start-window'),
     settingsNavigate: eventEndpoint<[page: string]>('settings:navigate'),
