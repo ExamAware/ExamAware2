@@ -12,6 +12,8 @@ export interface WindowPresentation {
   readonly resizable?: boolean;
   readonly fullscreen?: boolean;
   readonly alwaysOnTop?: boolean;
+  readonly frame?: 'native' | 'custom';
+  readonly backgroundColor?: string;
 }
 
 export interface WindowDescriptor<TContext = unknown> {

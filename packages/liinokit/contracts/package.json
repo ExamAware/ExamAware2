@@ -36,13 +36,28 @@
       "types": "./dist/windows.d.ts",
       "import": "./dist/windows.js",
       "require": "./dist/windows.cjs"
+    },
+    "./logging": {
+      "types": "./dist/logging.d.ts",
+      "import": "./dist/logging.js",
+      "require": "./dist/logging.cjs"
+    },
+    "./deep-link": {
+      "types": "./dist/deep-link.d.ts",
+      "import": "./dist/deep-link.js",
+      "require": "./dist/deep-link.cjs"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "import": "./dist/bridge.js",
+      "require": "./dist/bridge.cjs"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/lifecycle.ts src/config.ts src/contributions.ts src/windows.ts src/platform.ts --format esm,cjs --dts --clean --out-dir dist --target es2022",
+    "build": "tsup src/index.ts src/lifecycle.ts src/config.ts src/contributions.ts src/windows.ts src/platform.ts src/logging.ts src/deep-link.ts src/bridge.ts --format esm,cjs --dts --clean --out-dir dist --target es2022",
     "type-check": "tsc --noEmit"
   },
   "devDependencies": {

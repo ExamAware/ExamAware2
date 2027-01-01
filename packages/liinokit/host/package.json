@@ -22,7 +22,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "pnpm --filter @liinokit/contracts build && tsup src/index.ts --format esm,cjs --dts --clean --out-dir dist --target es2022 --external @liinokit/contracts && tsup src/contributions.ts --format esm,cjs --dts --out-dir dist --target es2022 --external @liinokit/contracts",
+    "build": "tsup src/index.ts --format esm,cjs --dts --clean --out-dir dist --target es2022 --external @liinokit/contracts && tsup src/contributions.ts --format esm,cjs --dts --out-dir dist --target es2022 --external @liinokit/contracts",
     "type-check": "tsc --noEmit",
     "test": "vitest run --root ../../.. packages/liinokit/host/tests"
   },

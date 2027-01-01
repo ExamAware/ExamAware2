@@ -7,6 +7,7 @@ packages:
   - packages/plugin-template
   - packages/rpc
   - packages/liinokit/*
+  - examples/liinokit-starter
   - packages/desktop/plugins/*
 
 onlyBuiltDependencies:

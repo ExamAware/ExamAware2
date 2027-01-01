@@ -1,0 +1,45 @@
+{
+  "name": "@liinokit/electron-adapter",
+  "version": "0.1.0",
+  "description": "Electron main and preload adapters for LiinoKit applications",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./preload": {
+      "types": "./dist/preload.d.cts",
+      "require": "./dist/preload.cjs",
+      "default": "./dist/preload.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup && tsup --config tsup.preload.config.ts",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run --root ../../.. packages/liinokit/electron-adapter/tests",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@liinokit/contracts": "workspace:*",
+    "@liinokit/host": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "electron": "37.3.0",
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "peerDependencies": {
+    "electron": "37.3.0"
+  },
+  "license": "GPL-3.0-only"
+}
