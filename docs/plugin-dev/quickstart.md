@@ -18,7 +18,7 @@ cd my-plugin
 pnpm install
 ```
 
-也可以复制仓库内的 `templates/examaware-plugin-template` 或 `packages/desktop/plugins/examaware-plugin-example`。
+也可以复制仓库内的 `packages/plugin-template/template` 或 `packages/desktop/plugins/examaware-plugin-example`。
 
 ## package.json 关键字段
 

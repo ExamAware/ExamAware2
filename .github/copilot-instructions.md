@@ -1,12 +1,12 @@
 # Copilot Instructions for ExamAware Workspace
 
-- Monorepo managed with pnpm workspaces; key packages: desktop (Electron + Vue 3 app), core (exam config parsing/validation), player (Vue player UI/logic), plugin-sdk (plugin host builder/DI + CLI), web (browser UI), and templates under templates/.
+- Monorepo managed with pnpm workspaces; key packages: desktop (Electron + Vue 3 app), core (exam config parsing/validation), player (Vue player UI/logic), plugin-sdk (plugin host builder/DI + CLI), web (browser UI), and the plugin template under packages/plugin-template/template.
 - Primary app is the desktop client in [packages/desktop](packages/desktop); Electron main/preload/renderer live under src/main, src/preload, src/renderer. Uses electron-vite for dev/build and electron-builder for distribution.
 - UI stack: Vue 3 + TypeScript + Pinia + tdesign-vue-next (see components like CastWindow in renderer). Keep styles scoped and rely on theme variables (var(--td-\*)); avoid introducing non-ASCII.
 - Core domain logic: exam config parsing/validation/time utilities in [packages/core](packages/core). Player rendering/logic lives in [packages/player](packages/player) and is consumed by desktop/web and plugins.
 - Plugin system: plugins declare examaware manifest fields (targets main/renderer, services provide/inject, settings schema) and must be reversible (every effect returns a disposer). Host builds a service graph and loads in topo order; unload reverses.
 - Plugin runtime API (ctx.desktopApi/ui/services/settings/ipc) lets renderer plugins register settings pages and toolbar/actions, while main plugins can register IPC/services. Follow disposables to avoid residual side effects.
-- Plugin SDK & scaffolding: [packages/plugin-sdk](packages/plugin-sdk) exports defineExamAwarePlugin, HostBuilder/ServiceCollection, and CLI bins create-examaware-plugin / pack-examaware-plugin. Template sources under [templates/examaware-plugin-template](templates/examaware-plugin-template); demo plugin in [packages/desktop/plugins/examaware-plugin-doom](packages/desktop/plugins/examaware-plugin-doom).
+- Plugin SDK & scaffolding: [packages/plugin-sdk](packages/plugin-sdk) exports defineExamAwarePlugin, HostBuilder/ServiceCollection, and CLI bins create-examaware-plugin / pack-examaware-plugin. Template sources under [packages/plugin-template/template](packages/plugin-template/template); demo plugin in [packages/desktop/plugins/examaware-plugin-doom](packages/desktop/plugins/examaware-plugin-doom).
 - Player usage patterns: main component `ExamPlayer` and hook `useExamPlayer` (see [packages/player/README.md](packages/player/README.md)) expect ExamConfig from @dsz-examaware/core. Toolbar registration uses providePlayerToolbar/usePlayerToolbar APIs.
 - Build/dev workflows:
   - Install deps: `pnpm i`.

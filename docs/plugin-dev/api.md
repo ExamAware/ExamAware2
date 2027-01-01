@@ -2,7 +2,7 @@
 
 插件入口必须使用 API V2 的 `defineMainPlugin` / `defineRendererPlugin`。宿主能力统一从 `ctx.api` 获取；不要直接访问 `window.api`、拼接 IPC 通道或导入 Electron。
 
-完整领域接口见 [插件开发接口指南](../插件开发接口指南)。可运行代码见 `templates/examaware-plugin-template` 和 `packages/plugin-template/template`。
+完整领域接口见 [插件开发接口指南](../插件开发接口指南)。可运行代码见 `packages/plugin-template/template`。
 
 ## manifest 示例
 

@@ -21,7 +21,6 @@ export default defineConfigWithVueTs(
       'packages/web/auto-imports.d.ts',
       'packages/web/components.d.ts',
       'packages/plugin-template/template/dist/**',
-      'templates/examaware-plugin-template/dist/**',
       'packages/desktop/plugins/examaware-plugin-doom/wasm-doom/**'
     ]
   },

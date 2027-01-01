@@ -19,7 +19,6 @@ export default defineConfig({
       '**/node_modules/**',
       '**/dist/**',
       '**/out/**',
-      'templates/**',
       'packages/plugin-template/template/**',
       'packages/desktop/plugins/examaware-plugin-doom/wasm-doom/**'
     ]
