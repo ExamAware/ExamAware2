@@ -23,6 +23,8 @@ pnpm web:dev
 
 ## HarmonyOS PC 构建
 
+（本部分由 AI 生成，本人确认应该是可用的，不可用请鞭打自己的 agent 修理一下，如果能修复并**经过人工审查后**提 pr 就再好不过了）
+
 桌面端支持标准 Electron 与 HarmonyOS PC 双目标，构建脚本、能力契约与 DevEco 工程要求见 [docs/ohos-development.md](docs/ohos-development.md)。首次使用执行 `pnpm ohos:prepare` 即可：本地没有 vendor 归档时会自动下载约 354 MB 的预编译包到 git 忽略的缓存，之后复用已解压缓存，无需每个终端配置环境变量。常用命令：
 
 ```bash
@@ -107,7 +109,7 @@ node scripts/dev-local-protocol.mjs --inspect 5858 --remoteDebuggingPort 9222
 - 也可直接验证本地 alias 构建：`EXAMAWARE_CONTROL_PROTOCOL_SRC=/path/to/examaware-control/packages/control-protocol/src pnpm --filter @dsz-examaware/desktop build`。默认（未设置环境变量）的构建命令保持 `pnpm build` / `pnpm --filter @dsz-examaware/desktop build` 不变。macOS/Linux 也可用相对路径，Windows 请按 shell 语法设置环境变量。
 - 说明：源码 alias 作用于 Electron Vite 的运行时打包（main/preload/renderer）；`tsc` / `vue-tsc` 类型检查仍以已安装的 `@dsz-examaware/control-protocol` 类型声明为准，若同时修改了协议类型，请先更新依赖或在 TypeScript 中按需使用对应源码路径，确认类型检查也通过后再提交。修改完成后取消该环境变量即可恢复默认安装依赖行为。
 
-## 集控项目
+## 集控项目去哪里了？
 
 集控项目已迁至 [ExamAware-Control](https://github.com/ExamAware/ExamAware-Control)，开发与部署文档请查看独立仓库。
 
