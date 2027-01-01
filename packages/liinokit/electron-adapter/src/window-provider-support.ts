@@ -45,7 +45,6 @@ export interface SurfaceRecord {
   readonly webContentsId: number;
   readonly readySignal: Deferred<void>;
   readonly closedSignal: Deferred<void>;
-  readonly emitted: Set<WindowLifecycleEvent>;
   readonly listeners: Map<WindowLifecycleEvent, Set<() => void>>;
   readonly ipcReadyListener: (event: IpcMainEvent) => void;
   readyResolved: boolean;
@@ -59,7 +58,7 @@ export function isDefaultPackaged(options: ElectronWindowProviderOptions): boole
   return options.isPackaged ?? app.isPackaged;
 }
 
-export function isNavigationAllowed(target: string, options: ElectronRendererOptions): boolean {
+function isNavigationAllowed(target: string, options: ElectronRendererOptions): boolean {
   try {
     const destination = new URL(target);
     if (options.devUrl) return destination.origin === new URL(options.devUrl).origin;

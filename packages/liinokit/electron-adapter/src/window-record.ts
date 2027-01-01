@@ -23,7 +23,6 @@ export function createSurfaceRecord(
     webContentsId: window.webContents.id,
     readySignal: deferred<void>(),
     closedSignal: deferred<void>(),
-    emitted: new Set(),
     listeners: new Map(),
     ipcReadyListener: (event: IpcMainEvent) => {
       if (record.closed || event.sender !== record.window.webContents) return;
@@ -75,12 +74,11 @@ export function finalizeSurfaceClosed(record: SurfaceRecord, callbacks: SurfaceC
   record.listeners.clear();
 }
 
-export function emitSurfaceEvent(
+function emitSurfaceEvent(
   record: SurfaceRecord,
   event: WindowLifecycleEvent,
   report: SurfaceCallbacks['report']
 ): void {
-  record.emitted.add(event);
   for (const listener of Array.from(record.listeners.get(event) ?? [])) {
     try {
       listener();
@@ -90,7 +88,7 @@ export function emitSurfaceEvent(
   }
 }
 
-export function sendSurfaceChannel(
+function sendSurfaceChannel(
   record: SurfaceRecord,
   channel: string,
   report: SurfaceCallbacks['report']

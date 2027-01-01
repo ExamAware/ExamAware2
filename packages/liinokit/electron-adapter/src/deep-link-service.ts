@@ -1,4 +1,4 @@
-import type { Awaitable, DeepLinkDispatchResult, DeepLinkPayload } from '@liinokit/contracts';
+import type { DeepLinkDispatchResult, DeepLinkPayload } from '@liinokit/contracts';
 import { parseDeepLink } from '@liinokit/contracts';
 import { app } from 'electron';
 import type { Event as ElectronEvent } from 'electron';

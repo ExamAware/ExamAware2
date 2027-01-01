@@ -4,7 +4,6 @@ import type {
   NativeSystemInfo,
   PlatformAdapter,
   PlatformCapabilities,
-  PlatformSnapshot,
   ProtocolRequest,
   ProtocolResponse,
   StartupService,
@@ -13,7 +12,7 @@ import type {
 import { capabilityAvailable, capabilityUnavailable } from '@liinokit/contracts';
 import { app, powerSaveBlocker, protocol } from 'electron';
 import type { BrowserWindow } from 'electron';
-import { createElectronCapabilities, platformSnapshot } from './platform-capabilities.js';
+import { createElectronCapabilities } from './platform-capabilities.js';
 import {
   ElectronWindowPlatformService,
   type ElectronTitleBarTheme
@@ -80,7 +79,7 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
         )
     };
     this.power = {
-      acquireDisplayWakeLock: async (reason) => this.acquireWakeLock(reason)
+      acquireDisplayWakeLock: async () => this.acquireWakeLock()
     };
     this.instance = {
       requestSingleInstanceLock: async () => this.acquireSingleInstanceLockSync()
@@ -92,10 +91,6 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
 
   setWindowResolver(resolver: (windowId: string) => BrowserWindow | undefined): void {
     this.windowService.setResolver(resolver);
-  }
-
-  snapshot(): PlatformSnapshot {
-    return platformSnapshot(this.capabilities, 'electron');
   }
 
   initialize(): void {
@@ -179,7 +174,7 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
     }
   }
 
-  private async acquireWakeLock(reason = 'display'): Promise<CapabilityResult<Disposable>> {
+  private async acquireWakeLock(): Promise<CapabilityResult<Disposable>> {
     if (this.disposed) return capabilityUnavailable('unavailable', 'Platform adapter is disposed');
     if (!this.capabilities.has('power.displayWakeLock')) {
       return capabilityUnavailable('unsupported', 'Display wake lock is not supported');

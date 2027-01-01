@@ -18,7 +18,6 @@ import {
 import {
   attachSurfaceEvents,
   createSurfaceRecord,
-  emitSurfaceEvent,
   finalizeSurfaceClosed,
   markSurfaceReady,
   type SurfaceCallbacks
@@ -222,12 +221,6 @@ export class ElectronWindowProvider implements WindowProvider {
       sent += 1;
     }
     return sent;
-  }
-
-  hasOpenWindows(): boolean {
-    return Array.from(this.records.values()).some(
-      (record) => !record.closed && !record.window.isDestroyed()
-    );
   }
 
   dispose(): void {

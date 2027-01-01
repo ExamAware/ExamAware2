@@ -1,5 +1,4 @@
 import type {
-  ConfigChangeEvent,
   ConfigHandle,
   LogFilter,
   LogLevel,

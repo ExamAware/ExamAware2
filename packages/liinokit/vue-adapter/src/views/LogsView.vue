@@ -82,7 +82,6 @@ import {
 import { useLiinoKit } from '../composables/useLiinoKit';
 
 const MAX_ROWS = 5000;
-const COLLAPSED_LIMIT = 280;
 
 const context = useLiinoKit();
 const rows = ref<LogEntry[]>([]);

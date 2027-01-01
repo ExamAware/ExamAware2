@@ -190,5 +190,3 @@ export class LogService {
       });
   }
 }
-
-export type MainLogger = LogService;

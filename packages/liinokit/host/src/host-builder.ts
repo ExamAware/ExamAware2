@@ -3,15 +3,12 @@ import type {
   AppHostState,
   AppModule,
   ConfigService,
-  Disposable,
   DisposableLike,
   ModuleContext,
   PlatformAdapter,
-  ServiceResolver,
-  ServiceToken
+  ServiceResolver
 } from '@liinokit/contracts';
 import { createServiceToken } from '@liinokit/contracts';
-import { DisposableScope } from './disposable-scope.js';
 import { ServiceCollection, ServiceProvider } from './services.js';
 
 export const CONFIG_SERVICE_TOKEN = createServiceToken<ConfigService>('liinokit.config');

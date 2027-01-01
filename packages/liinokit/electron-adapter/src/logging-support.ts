@@ -1,6 +1,4 @@
-import type { LogLevel } from '@liinokit/contracts';
-
-const VALID_LEVELS = new Set<string>(['debug', 'info', 'warn', 'error']);
+import { logLevels, type LogLevel } from '@liinokit/contracts';
 
 export interface LogServiceOptions {
   readonly directory: string;
@@ -13,7 +11,7 @@ export interface LogServiceOptions {
 }
 
 export function isLogLevel(value: unknown): value is LogLevel {
-  return typeof value === 'string' && VALID_LEVELS.has(value);
+  return typeof value === 'string' && (logLevels as readonly string[]).includes(value);
 }
 
 export function parseLogLevel(value: unknown): LogLevel {

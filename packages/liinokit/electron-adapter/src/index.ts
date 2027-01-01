@@ -10,7 +10,7 @@ export type {
 export { ElectronDeepLinkService } from './deep-link-service.js';
 export type { ElectronDeepLinkServiceOptions } from './deep-link-service.js';
 export { LogService, normalizeLogPrefix } from './logging.js';
-export type { LogServiceOptions, MainLogger } from './logging.js';
+export type { LogServiceOptions } from './logging.js';
 export { ElectronPlatformAdapter, platformSnapshot } from './platform.js';
 export type { ElectronPlatformAdapterOptions, ElectronTitleBarTheme } from './platform.js';
 export {
