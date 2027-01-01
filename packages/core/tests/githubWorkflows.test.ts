@@ -46,8 +46,7 @@ describe('GitHub workflows', () => {
       'run: pnpm rpc:build',
       'run: pnpm core:build',
       'run: pnpm player:build',
-      'run: pnpm --filter @dsz-examaware/plugin-sdk build',
-      'run: pnpm control:protocol:build'
+      'run: pnpm --filter @dsz-examaware/plugin-sdk build'
     ];
 
     expect(desktopBuildIndex).toBeGreaterThanOrEqual(0);
@@ -57,13 +56,20 @@ describe('GitHub workflows', () => {
     }
   });
 
-  it('builds publishable packages without running monorepo tests', () => {
+  it('packs publishable packages and publishes tarballs in dependency order', () => {
     const publishWorkflow = readFileSync(
       resolve(workflowsDirectory, 'publish-packages.yml'),
       'utf8'
     );
+    const packCommandIndex = publishWorkflow.indexOf(
+      'pnpm --filter "$pkg" pack --pack-destination'
+    );
+    const manifestPreflightIndex = publishWorkflow.indexOf(
+      'execFileSync("tar", ["-xOf", tgz, "package/package.json"]'
+    );
+    const licensePreflightIndex = publishWorkflow.indexOf('"package/LICENSE"');
     const publishCommandIndex = publishWorkflow.indexOf(
-      'exec npm publish --access public --provenance'
+      'npm publish "$tgz" --access public --provenance --tag latest --registry https://registry.npmjs.org/'
     );
     const trustedPublishingClientIndex = publishWorkflow.indexOf(
       'npm install --global npm@11.13.0'
@@ -75,13 +81,39 @@ describe('GitHub workflows', () => {
       'run: pnpm --filter @dsz-examaware/plugin-sdk build'
     ];
 
+    expect(publishWorkflow).not.toContain('exec npm publish');
     expect(publishWorkflow).not.toContain('run: pnpm test');
     expect(publishWorkflow).not.toContain('sudo apt-get install -y ffmpeg');
+    expect(publishWorkflow).toContain('id-token: write');
+    expect(publishWorkflow).toContain(
+      'npm view "$pkg" version --registry https://registry.npmjs.org/'
+    );
+    expect(publishWorkflow).toContain('value.startsWith("workspace:")');
     expect(trustedPublishingClientIndex).toBeGreaterThanOrEqual(0);
-    expect(publishCommandIndex).toBeGreaterThanOrEqual(0);
+    expect(packCommandIndex).toBeGreaterThanOrEqual(0);
+    expect(manifestPreflightIndex).toBeGreaterThan(packCommandIndex);
+    expect(licensePreflightIndex).toBeGreaterThan(packCommandIndex);
+    expect(publishCommandIndex).toBeGreaterThan(manifestPreflightIndex);
+    expect(publishCommandIndex).toBeGreaterThan(licensePreflightIndex);
     for (const buildCommand of buildCommands) {
       expect(publishWorkflow.indexOf(buildCommand), buildCommand).toBeGreaterThanOrEqual(0);
-      expect(publishWorkflow.indexOf(buildCommand), buildCommand).toBeLessThan(publishCommandIndex);
+      expect(publishWorkflow.indexOf(buildCommand), buildCommand).toBeLessThan(packCommandIndex);
+    }
+
+    const publishOrder = [
+      '@dsz-examaware/rpc',
+      '@dsz-examaware/core',
+      '@dsz-examaware/player',
+      '@dsz-examaware/plugin-sdk',
+      '@dsz-examaware/plugin-template'
+    ];
+    const orderStartIndex = publishWorkflow.indexOf('PACK_ORDER=(');
+    let previousIndex = orderStartIndex;
+    expect(orderStartIndex).toBeGreaterThanOrEqual(0);
+    for (const packageName of publishOrder) {
+      const currentIndex = publishWorkflow.indexOf(`"${packageName}"`, previousIndex + 1);
+      expect(currentIndex, packageName).toBeGreaterThan(previousIndex);
+      previousIndex = currentIndex;
     }
   });
 
@@ -93,6 +125,18 @@ describe('GitHub workflows', () => {
 
       expect(packageJson.repository?.url, directory).toBe(repositoryUrl);
       expect(packageJson.repository?.directory, directory).toBe(`packages/${directory}`);
+      expect(packageJson.license, directory).toBe('GPL-3.0-only');
+      expect(packageJson.publishConfig?.access, directory).toBe('public');
     }
+  });
+
+  it('depends on control protocol through a git HTTPS dependency', () => {
+    const desktopPackage = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'packages/desktop/package.json'), 'utf8')
+    );
+
+    expect(desktopPackage.dependencies?.['@dsz-examaware/control-protocol']).toMatch(
+      /^git\+https:\/\/github\.com\/ExamAware\/ExamAware-Control\.git(?:#.*)?$/
+    );
   });
 });

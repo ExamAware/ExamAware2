@@ -1,11 +1,14 @@
 {
   "name": "@dsz-examaware/plugin-sdk",
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "ExamAware plugin SDK",
   "repository": {
     "type": "git",
     "url": "https://github.com/ExamAware/ExamAware2",
     "directory": "packages/plugin-sdk"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "main": "./dist/index.cjs",
@@ -51,7 +54,7 @@
     "tar": "^7.4.3"
   },
   "devDependencies": {
-    "electron": "39.2.7",
+    "electron": "37.3.0",
     "typescript": "~5.9.3",
     "vite": "^7.3.0",
     "vue": "^3.5.26"

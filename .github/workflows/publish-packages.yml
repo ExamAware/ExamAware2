@@ -107,7 +107,7 @@ jobs:
             pkg="${entry%% *}"
             file="${entry#* }"
             local_version=$(node -p "require('./${file}').version")
-            remote_version=$(npm view "$pkg" version 2>/dev/null || echo "none")
+            remote_version=$(npm view "$pkg" version --registry https://registry.npmjs.org/ 2>/dev/null || echo "none")
             if [ "$local_version" != "$remote_version" ]; then
               TO_PUBLISH+=("$pkg")
               echo "$pkg: $remote_version -> $local_version"
@@ -126,6 +126,56 @@ jobs:
       - name: Publish packages
         if: steps.publish-check.outputs.publish == 'true'
         run: |
-          for pkg in ${{ steps.publish-check.outputs.packages }}; do
-            pnpm --filter "$pkg" exec npm publish --access public --provenance
+          set -euo pipefail
+          PACK_ORDER=(
+            "@dsz-examaware/rpc"
+            "@dsz-examaware/core"
+            "@dsz-examaware/player"
+            "@dsz-examaware/plugin-sdk"
+            "@dsz-examaware/plugin-template"
+          )
+          SELECTED="${{ steps.publish-check.outputs.packages }}"
+          for pkg in "${PACK_ORDER[@]}"; do
+            case " ${SELECTED} " in
+              *" ${pkg} "*) ;;
+              *) echo "$pkg: unchanged, skipping"; continue ;;
+            esac
+            pack_dir=$(mktemp -d)
+            pnpm --filter "$pkg" pack --pack-destination "$pack_dir"
+            tgz=$(find "$pack_dir" -maxdepth 1 -name '*.tgz' -print -quit)
+            if [ -z "$tgz" ]; then
+              echo "No tarball produced for $pkg" >&2
+              exit 1
+            fi
+            TGZ="$tgz" PKG="$pkg" node -e '
+          const { execFileSync } = require("node:child_process");
+          const tgz = process.env.TGZ;
+          const pkg = process.env.PKG;
+          const manifest = JSON.parse(
+            execFileSync("tar", ["-xOf", tgz, "package/package.json"], { encoding: "utf8" })
+          );
+          const dependencyFields = [
+            "dependencies",
+            "optionalDependencies",
+            "peerDependencies",
+            "devDependencies"
+          ];
+          for (const field of dependencyFields) {
+            for (const [name, value] of Object.entries(manifest[field] || {})) {
+              if (typeof value === "string" && value.startsWith("workspace:")) {
+                console.error(pkg + ": " + field + "." + name + " still uses workspace protocol (" + value + ")");
+                process.exit(1);
+              }
+            }
+          }
+          const entries = execFileSync("tar", ["-tf", tgz], { encoding: "utf8" })
+            .split(/\r?\n/)
+            .map((entry) => entry.replace(/^\.\//, ""));
+          if (!entries.includes("package/LICENSE")) {
+            console.error(pkg + ": tarball is missing package/LICENSE");
+            process.exit(1);
+          }
+          '
+            npm publish "$tgz" --access public --provenance --tag latest --registry https://registry.npmjs.org/
+            rm -rf "$pack_dir"
           done
