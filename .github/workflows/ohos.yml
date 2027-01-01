@@ -63,6 +63,9 @@ jobs:
       - name: Build plugin SDK
         run: pnpm --filter @dsz-examaware/plugin-sdk build
 
+      - name: Build LiinoKit packages
+        run: pnpm liinokit:build
+
       - name: Build and sync OHOS desktop resources
         run: pnpm ohos:build
 

@@ -10,7 +10,7 @@
     "node": "22.22.1"
   },
   "scripts": {
-    "dev:prebuild": "pnpm rpc:build && pnpm core:build && pnpm player:build",
+    "dev:prebuild": "pnpm rpc:build && pnpm core:build && pnpm player:build && pnpm liinokit:build",
     "dev:watch": "pnpm -r --parallel --filter @dsz-examaware/core --filter @dsz-examaware/player dev",
     "dev": "pnpm --filter @dsz-examaware/desktop dev",
     "desktop:dev": "pnpm --filter @dsz-examaware/desktop dev",
@@ -22,6 +22,7 @@
     "rpc:dev": "pnpm --filter @dsz-examaware/rpc dev",
     "player:build": "pnpm --filter @dsz-examaware/player build",
     "player:dev": "pnpm --filter @dsz-examaware/player dev",
+    "liinokit:build": "pnpm --filter @liinokit/host build",
     "web:build": "pnpm --filter @dsz-examaware/web build",
     "web:dev": "pnpm --filter @dsz-examaware/web dev",
     "ohos:prepare": "pnpm --filter @dsz-examaware/desktop run prepare:ohos",

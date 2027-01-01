@@ -62,5 +62,7 @@ jobs:
 
       - name: Build plugin SDK
         run: pnpm --filter @dsz-examaware/plugin-sdk build
+      - name: Build LiinoKit packages
+        run: pnpm liinokit:build
       - name: Desktop renderer build (no packaging)
         run: pnpm --filter @dsz-examaware/desktop build

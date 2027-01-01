@@ -197,6 +197,11 @@ jobs:
       - name: Build plugin SDK
         shell: bash
         run: pnpm --filter @dsz-examaware/plugin-sdk build
+
+      - name: Build LiinoKit packages
+        shell: bash
+        run: pnpm liinokit:build
+
       - name: Build desktop application
         shell: bash
         run: pnpm ${{ matrix.build_script }}

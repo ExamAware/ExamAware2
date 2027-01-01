@@ -1,0 +1,39 @@
+{
+  "name": "@liinokit/host",
+  "version": "0.1.0",
+  "description": "Generic LiinoKit desktop application host runtime",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./contributions": {
+      "types": "./dist/contributions.d.ts",
+      "import": "./dist/contributions.js",
+      "require": "./dist/contributions.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "pnpm --filter @liinokit/contracts build && tsup src/index.ts --format esm,cjs --dts --clean --out-dir dist --target es2022 --external @liinokit/contracts && tsup src/contributions.ts --format esm,cjs --dts --out-dir dist --target es2022 --external @liinokit/contracts",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run --root ../../.. packages/liinokit/host/tests"
+  },
+  "dependencies": {
+    "@liinokit/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "tsup": "^8.5.1",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.10"
+  },
+  "license": "GPL-3.0-only"
+}

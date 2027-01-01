@@ -14,7 +14,7 @@ export default defineConfig({
     clearMocks: true,
     restoreMocks: true,
     passWithNoTests: true,
-    include: ['packages/*/tests/**/*.test.ts'],
+    include: ['packages/*/tests/**/*.test.ts', 'packages/liinokit/*/tests/**/*.test.ts'],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
