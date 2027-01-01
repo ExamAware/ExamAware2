@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import fs from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -10,6 +11,17 @@ const workspaceRoot = path.resolve(__dirname, '..', '..')
 const desktopRoot = path.resolve(__dirname, '..')
 const nodeModulesRoot = path.join(desktopRoot, 'node_modules')
 const outputDir = path.join(desktopRoot, 'out')
+
+const ui = createCliUI({
+  name: 'prepare-workspace-deps',
+  title: 'ExamAware | Workspace package dependencies'
+})
+const errorUi = createCliUI({
+  name: 'prepare-workspace-deps',
+  title: 'ExamAware | Workspace package dependencies',
+  stdout: process.stderr,
+  stderr: process.stderr
+})
 
 const packagesToMirror = [
   {
@@ -83,7 +95,20 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error('[prepare-workspace-deps] Failed to mirror workspace packages:', error)
-  process.exitCode = 1
-})
+main()
+  .then(() => {
+    ui.success(
+      'Workspace packages mirrored',
+      [
+        `Target: ${nodeModulesRoot}`,
+        `Packages: ${packagesToMirror.map((pkg) => pkg.name).join(', ')}`
+      ],
+      ['pnpm run verify:packdeps']
+    )
+  })
+  .catch((error) => {
+    errorUi.error(error, [
+      'Build workspace packages (pnpm dev:prebuild) so each package has a dist directory, then retry packaging.'
+    ])
+    process.exitCode = 1
+  })

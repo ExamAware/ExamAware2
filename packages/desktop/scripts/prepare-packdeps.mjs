@@ -4,9 +4,33 @@ import { tmpdir } from 'node:os'
 import { delimiter, extname, join, relative, resolve, sep } from 'node:path'
 import { spawn } from 'node:child_process'
 import { resolveDesktopRoot } from './prepare-packdeps-path.mjs'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
 
 const cwd = resolveDesktopRoot(import.meta.url)
-const huskyStubDir = createHuskyStub()
+const ui = createCliUI({
+  name: 'prepare-packdeps',
+  title: 'ExamAware | Desktop packaging dependencies'
+})
+
+function envEnabled(value) {
+  return (
+    value !== undefined &&
+    value !== '' &&
+    value !== '0' &&
+    String(value).toLowerCase() !== 'false'
+  )
+}
+
+const verbose =
+  envEnabled(process.env.DEBUG) ||
+  process.env.EXAMAWARE_UI?.trim().toLowerCase() === 'verbose'
+
+let huskyStubDir = null
+let resolvedPnpm = null
+
+function describeError(error) {
+  return error instanceof Error ? error.message : String(error)
+}
 
 function createHuskyStub() {
   const dir = mkdtempSync(join(tmpdir(), 'examaware-packdeps-'))
@@ -65,10 +89,18 @@ function findPnpmExecutable(args) {
 async function run(cmd, args, options = {}) {
   // Build attempt list for pnpm on Windows to avoid ENOENT from missing shim/binary.
   const attempts = []
+  let resolution = null
 
   if (cmd === 'pnpm') {
-    const { path: resolved, pnpmHome, tried } = findPnpmExecutable(args)
-    console.error('[prepare-packdeps] resolved pnpm', { resolved, pnpmHome, tried })
+    resolution = resolvedPnpm ?? findPnpmExecutable(args)
+    const { path: resolved, pnpmHome, tried } = resolution
+
+    if (verbose) {
+      ui.info(`pnpm resolved: ${resolved ?? 'none'}`)
+      ui.info(`pnpm home: ${pnpmHome ?? 'unset'}`)
+      ui.info(`pnpm candidates: ${tried.join(', ')}`)
+    }
+
     if (process.platform === 'win32') {
       attempts.push({
         spawnCmd: 'pnpm',
@@ -127,17 +159,15 @@ async function run(cmd, args, options = {}) {
   }
 
   let lastError
+  const failures = []
   for (const attempt of attempts) {
     try {
       await new Promise((resolvePromise, reject) => {
-        console.error('[prepare-packdeps] trying pnpm spawn', {
-          cmd: attempt.spawnCmd,
-          args: attempt.spawnArgs,
-          shell: attempt.shell,
-          npm_execpath: process.env.npm_execpath,
-          pnpm_home: attempt.pnpmHome,
-          path: process.env.PATH
-        })
+        if (verbose) {
+          ui.info(
+            `spawn attempt: ${attempt.spawnCmd} ${attempt.spawnArgs.join(' ')} (shell=${Boolean(attempt.shell)})`
+          )
+        }
         const child = spawn(attempt.spawnCmd, attempt.spawnArgs, {
           stdio: 'inherit',
           shell: attempt.shell,
@@ -164,8 +194,26 @@ async function run(cmd, args, options = {}) {
       return
     } catch (err) {
       lastError = err
-      console.error('[prepare-packdeps] pnpm spawn failed', err)
+      failures.push({ attempt, error: describeError(err) })
+      if (verbose) {
+        ui.info(`spawn attempt failed: ${describeError(err)}`)
+      }
     }
+  }
+
+  if (!verbose) {
+    const rows = [
+      `attempts: ${attempts.length}`,
+      `resolved pnpm: ${resolution?.path ?? 'none'}`,
+      `pnpm home: ${resolution?.pnpmHome ?? 'unset'}`
+    ]
+    for (const failure of failures) {
+      rows.push(`${failure.attempt.spawnCmd}: ${failure.error}`)
+    }
+    if (resolution) rows.push(`candidates checked: ${resolution.tried.length}`)
+    ui.panel('pnpm spawn diagnostics', rows, [
+      'Set DEBUG=1 or EXAMAWARE_UI=verbose to list candidate paths.'
+    ])
   }
 
   throw lastError ?? new Error('Failed to run command')
@@ -196,6 +244,7 @@ async function assertPortableNodeModules(nodeModulesRoot) {
 
 async function materializeNodeModules(source, destination) {
   await mkdir(destination, { recursive: true })
+  let entries = 0
   for (const entry of await readdir(source, { withFileTypes: true })) {
     if (entry.name === '.pnpm' || entry.name === '.modules.yaml') continue
     await cp(join(source, entry.name), join(destination, entry.name), {
@@ -203,7 +252,9 @@ async function materializeNodeModules(source, destination) {
       dereference: true,
       force: true
     })
+    entries += 1
   }
+  return entries
 }
 
 async function replaceNodeModules(source, destination) {
@@ -230,37 +281,118 @@ async function replaceNodeModules(source, destination) {
 
 async function main() {
   const workspaceRoot = resolve(cwd, '..', '..')
-  const deploymentRoot = await mkdtemp(join(workspaceRoot, '.packdeps-'))
-  const deploymentDir = join(deploymentRoot, 'app')
-  const deployedNodeModules = join(deploymentDir, 'node_modules')
-  const portableNodeModules = join(deploymentRoot, 'node_modules')
   const nodeModules = resolve(cwd, 'node_modules')
 
-  try {
-    await run('pnpm', [
-      '--filter=@dsz-examaware/desktop',
-      '--prod',
-      'deploy',
-      '--legacy',
-      '--config.package-import-method=copy',
-      deploymentDir
-    ])
+  ui.header([`Desktop: ${cwd}`, `Target node_modules: ${nodeModules}`])
 
-    // pnpm deploy creates a self-link for workspace executables; it is not a runtime dependency.
-    await rm(join(deployedNodeModules, '@dsz-examaware', 'desktop'), {
-      recursive: true,
-      force: true
-    })
-    await materializeNodeModules(deployedNodeModules, portableNodeModules)
-    await assertPortableNodeModules(portableNodeModules)
-    await replaceNodeModules(portableNodeModules, nodeModules)
-  } finally {
-    await rm(deploymentRoot, { recursive: true, force: true })
-    await rm(huskyStubDir, { recursive: true, force: true })
+  const resolveStep = ui.startStep('Resolve pnpm executable')
+  let resolution
+  try {
+    resolution = findPnpmExecutable([])
+    resolvedPnpm = resolution
+    resolveStep.succeed(resolution.path ?? 'not found; trying PATH fallbacks')
+  } catch (error) {
+    resolveStep.fail(describeError(error))
+    throw error
   }
+  if (verbose && resolution.pnpmHome) {
+    ui.info(`pnpm home: ${resolution.pnpmHome}`)
+  }
+
+  const huskyStep = ui.startStep('Create husky stub')
+  try {
+    huskyStubDir = createHuskyStub()
+    huskyStep.succeed(huskyStubDir)
+  } catch (error) {
+    huskyStep.fail(describeError(error))
+    throw error
+  }
+
+  let deploymentRoot = null
+  let primaryError = null
+  try {
+    deploymentRoot = await mkdtemp(join(workspaceRoot, '.packdeps-'))
+    const deploymentDir = join(deploymentRoot, 'app')
+    const deployedNodeModules = join(deploymentDir, 'node_modules')
+    const portableNodeModules = join(deploymentRoot, 'node_modules')
+
+    const deployStep = ui.startStep('Deploy production dependencies', '@dsz-examaware/desktop')
+    deployStep.pause()
+    try {
+      await run('pnpm', [
+        '--filter=@dsz-examaware/desktop',
+        '--prod',
+        'deploy',
+        '--legacy',
+        '--config.package-import-method=copy',
+        deploymentDir
+      ])
+      deployStep.succeed()
+    } catch (error) {
+      deployStep.fail(describeError(error))
+      throw error
+    }
+
+    const materializeStep = ui.startStep('Materialize portable node_modules')
+    try {
+      // pnpm deploy creates a self-link for workspace executables; it is not a runtime dependency.
+      await rm(join(deployedNodeModules, '@dsz-examaware', 'desktop'), {
+        recursive: true,
+        force: true
+      })
+      const entries = await materializeNodeModules(deployedNodeModules, portableNodeModules)
+      await assertPortableNodeModules(portableNodeModules)
+      materializeStep.succeed(`${entries} top-level entries`)
+    } catch (error) {
+      materializeStep.fail(describeError(error))
+      throw error
+    }
+
+    const swapStep = ui.startStep('Swap desktop node_modules')
+    try {
+      await replaceNodeModules(portableNodeModules, nodeModules)
+      swapStep.succeed()
+    } catch (error) {
+      swapStep.fail(describeError(error))
+      throw error
+    }
+  } catch (error) {
+    primaryError = error
+    throw error
+  } finally {
+    const cleanupStep = ui.startStep('Clean up temporary files')
+    try {
+      if (deploymentRoot) {
+        await rm(deploymentRoot, { recursive: true, force: true })
+      }
+      if (huskyStubDir) {
+        await rm(huskyStubDir, { recursive: true, force: true })
+        huskyStubDir = null
+      }
+      cleanupStep.succeed()
+    } catch (error) {
+      cleanupStep.fail(describeError(error))
+      if (!primaryError) throw error
+    }
+  }
+
+  ui.success(
+    'Packaging dependencies are ready',
+    [
+      `node_modules: ${nodeModules}`,
+      `pnpm: ${resolution.path ?? 'PATH fallback'}`
+    ],
+    ['pnpm run prepare:workspace-deps']
+  )
 }
 
 main().catch((err) => {
-  console.error('[prepare-packdeps] failed:', err)
+  ui.error(err, [
+    'Ensure pnpm is available (npm_execpath, PNPM_HOME, or PATH), then rerun pnpm run prepare:packdeps.',
+    'Run with DEBUG=1 or EXAMAWARE_UI=verbose to print pnpm resolution and spawn details.'
+  ])
+  if (verbose && err instanceof Error && err.stack) {
+    ui.info(err.stack)
+  }
   process.exitCode = 1
 })

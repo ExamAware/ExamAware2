@@ -4,6 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLocalEnv } from './load-local-env.mjs';
+import { createCliUI } from './lib/cli-ui.mjs';
 
 loadLocalEnv();
 
@@ -69,50 +70,89 @@ function resolveProtocolEntry() {
   return resolve(entry);
 }
 
+const ui = createCliUI({
+  name: 'dev-local-protocol',
+  title: 'ExamAware | 本地控制协议开发模式'
+});
+
+const configuredSource = process.env[ENV_KEY]?.trim();
+
+ui.header([
+  `仓库: ${repoRoot}`,
+  `控制协议源码: ${
+    configuredSource
+      ? `${configuredSource}（来自 ${ENV_KEY}）`
+      : `${defaultSourceDir}（默认）`
+  }`
+]);
+
+const validationStep = ui.startStep('校验本地控制协议源码');
 let protocolEntry;
 try {
   protocolEntry = resolveProtocolEntry();
+  validationStep.succeed(protocolEntry);
 } catch (error) {
-  console.error(`[dev-local-protocol] ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+  const message = error instanceof Error ? error.message : String(error);
+  validationStep.fail(message);
+  const hints = configuredSource
+    ? [
+        `检查 ${ENV_KEY} 是否指向控制协议 src 目录或其 index.ts`,
+        '可在仓库根目录 .env.local 中修正该变量',
+        '运行 node scripts/dev-local-protocol.mjs --help 查看用法'
+      ]
+    : [
+        `将 examaware-control 仓库克隆到 ${defaultSourceDir}，或在 .env.local 中设置 ${ENV_KEY}`,
+        '运行 node scripts/dev-local-protocol.mjs --help 查看用法'
+      ];
+  ui.error(message, hints);
+  process.exitCode = 1;
 }
 
-const env = { ...process.env, [ENV_KEY]: protocolEntry };
-const pnpmArgs = ['--filter', '@dsz-examaware/desktop', 'run', 'dev'];
-if (forwardedArgs.length > 0) {
-  pnpmArgs.push('--', ...forwardedArgs);
-}
+if (protocolEntry) {
+  const env = { ...process.env, [ENV_KEY]: protocolEntry };
+  const pnpmArgs = ['--filter', '@dsz-examaware/desktop', 'run', 'dev'];
+  if (forwardedArgs.length > 0) {
+    pnpmArgs.push('--', ...forwardedArgs);
+  }
 
-console.log(`[dev-local-protocol] ${ENV_KEY}=${protocolEntry}`);
-console.log(`[dev-local-protocol] 启动桌面端开发服务器（使用本地控制协议源码）`);
+  ui.success(
+    '启动桌面端开发服务器（使用本地控制协议源码）',
+    [
+      `控制协议源码: ${protocolEntry}`,
+      `目标命令: pnpm ${pnpmArgs.join(' ')}`,
+      `${ENV_KEY}=${protocolEntry}`
+    ],
+    ['按 Ctrl+C 停止开发服务器']
+  );
 
-const child = spawn('pnpm', pnpmArgs, {
-  cwd: repoRoot,
-  env,
-  stdio: 'inherit',
-  shell: process.platform === 'win32'
-});
+  const child = spawn('pnpm', pnpmArgs, {
+    cwd: repoRoot,
+    env,
+    stdio: 'inherit',
+    shell: process.platform === 'win32'
+  });
 
-let terminatingSignal = null;
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    terminatingSignal = signal;
-    if (!child.killed) child.kill(signal);
+  let terminatingSignal = null;
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      terminatingSignal = signal;
+      if (!child.killed) child.kill(signal);
+    });
+  }
+
+  child.once('error', (error) => {
+    ui.error(`启动 pnpm 失败: ${error.message}`, ['确认已安装 pnpm 并在 PATH 中可用。']);
+    process.exitCode = 1;
+  });
+
+  child.once('exit', (code, signal) => {
+    const effectiveSignal = signal ?? terminatingSignal;
+    if (typeof code === 'number') {
+      process.exitCode = code;
+      return;
+    }
+    if (effectiveSignal === 'SIGINT') process.exitCode = 130;
+    else if (effectiveSignal === 'SIGTERM') process.exitCode = 143;
+    else process.exitCode = 1;
   });
 }
-
-child.once('error', (error) => {
-  console.error(`[dev-local-protocol] 启动 pnpm 失败: ${error.message}`);
-  process.exitCode = 1;
-});
-
-child.once('exit', (code, signal) => {
-  const effectiveSignal = signal ?? terminatingSignal;
-  if (typeof code === 'number') {
-    process.exitCode = code;
-    return;
-  }
-  if (effectiveSignal === 'SIGINT') process.exitCode = 130;
-  else if (effectiveSignal === 'SIGTERM') process.exitCode = 143;
-  else process.exitCode = 1;
-});

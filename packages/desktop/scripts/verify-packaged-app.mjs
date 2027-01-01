@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { extractFile, listPackage } from '@electron/asar'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -86,6 +87,10 @@ export function verifyArchiveDependencyClosure(
 }
 
 export default async function verifyPackagedApp(context) {
+  const ui = createCliUI({
+    name: 'verify-packaged-app',
+    title: 'ExamAware | Packaged app verification'
+  })
   const resourcesDir =
     context.electronPlatformName === 'darwin'
       ? path.join(
@@ -104,10 +109,10 @@ export default async function verifyPackagedApp(context) {
     await access(path.join(appDir, 'package.json'))
     const { verifyDependencyClosure } = require('./verify-dependency-closure.cjs')
     const count = verifyDependencyClosure(appDir)
-    console.log(`[verify-packaged-app] verified ${count} packages in ${appDir}`)
+    ui.info(`verified ${count} packages in ${appDir}`)
     return
   }
 
   const count = verifyArchiveDependencyClosure(archivePath)
-  console.log(`[verify-packaged-app] verified ${count} packages in ${archivePath}`)
+  ui.info(`verified ${count} packages in ${archivePath}`)
 }

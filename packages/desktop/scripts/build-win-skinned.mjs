@@ -18,6 +18,7 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = path.resolve(desktopRoot, '..', '..')
@@ -35,12 +36,20 @@ const skipAppBuild =
 const OUTPUT_NAME = `ExamAware-${version}-setup.exe`
 const require = createRequire(path.join(desktopRoot, 'package.json'))
 
-function log(...args) {
-  console.log('[build-win-skinned]', ...args)
+const ui = createCliUI({ name: 'build-win-skinned', title: 'ExamAware | Windows installer' })
+const errorUi = createCliUI({
+  name: 'build-win-skinned',
+  title: 'ExamAware | Windows installer',
+  stdout: process.stderr,
+  stderr: process.stderr
+})
+
+function describeError(error) {
+  return error instanceof Error ? error.message : String(error)
 }
 
-function run(cmd, args, options = {}) {
-  log('$', cmd, args.join(' '))
+function run(cmd, args, options = {}, display = [cmd, ...args].join(' ')) {
+  ui.info(`$ ${display}`)
   const res = spawnSync(cmd, args, { stdio: 'inherit', ...options })
   if (res.error) throw res.error
   if (res.status !== 0) {
@@ -50,7 +59,12 @@ function run(cmd, args, options = {}) {
 
 function electronBuilder(args) {
   const cli = require.resolve('electron-builder/cli.js')
-  run(process.execPath, [cli, ...args], { cwd: desktopRoot })
+  run(
+    process.execPath,
+    [cli, ...args],
+    { cwd: desktopRoot },
+    `electron-builder ${args.join(' ')}`
+  )
 }
 
 function isWindows() {
@@ -123,163 +137,242 @@ function copyTree(source, destination, onBefore) {
   }
 }
 
-function stockBuild() {
-  log('NIUNIU_HOME is not configured; falling back to stock electron-builder NSIS.')
-  electronBuilder(['--win', '--publish=never'])
+function listStockInstallers() {
+  if (!fs.existsSync(outDir)) return []
+  return fs
+    .readdirSync(outDir)
+    .filter((name) => /^ExamAware-.*\.exe$/i.test(name))
+    .sort()
+    .map((name) => {
+      const filePath = path.join(outDir, name)
+      return { filePath, size: fs.statSync(filePath).size }
+    })
 }
 
-function skinnedBuild() {
-  const home = path.resolve(process.env.NIUNIU_HOME)
-  const packagePy = path.join(home, 'package.py')
-  if (!fs.existsSync(packagePy)) {
-    throw new Error(`NIUNIU_HOME does not contain package.py: ${packagePy}`)
+function stockBuild() {
+  const buildStep = ui.startStep('Build stock NSIS installer', 'electron-builder --win')
+  buildStep.pause()
+  try {
+    ui.info('NIUNIU_HOME is not configured; falling back to stock electron-builder NSIS.')
+    electronBuilder(['--win', '--publish=never'])
+    buildStep.succeed()
+  } catch (error) {
+    buildStep.fail(describeError(error))
+    throw error
   }
+
+  const artifacts = listStockInstallers()
+  const rows = []
+  for (const artifact of artifacts) {
+    rows.push(`Artifact: ${artifact.filePath}`, `Size: ${ui.formatBytes(artifact.size)}`)
+  }
+  if (rows.length === 0) rows.push(`Output: ${outDir}`)
+  ui.success('Windows installer is ready', rows, [
+    'Upload the installer from packages/desktop/out.'
+  ])
+}
+
+function skinnedBuild(homeInput) {
+  const home = path.resolve(homeInput)
+  const packagePy = path.join(home, 'package.py')
   const python = process.env.NIUNIU_PYTHON || 'python'
   const projectDir = path.join(home, 'SetupScripts', PROJECT)
-  if (!fs.existsSync(projectDir)) {
-    throw new Error(`NiuNiu skin project not found: ${projectDir}`)
-  }
 
   const touched = []
   const track = (file) => {
     if (!touched.some((s) => s.file === file)) touched.push(backupFile(file))
   }
 
-  // 1. Payload directory for the framework (package.py only copies into an existing dir).
   const payloadName = 'FilesToInstall_examaware'
   const payloadDir = path.join(home, payloadName)
-  fs.rmSync(payloadDir, { recursive: true, force: true })
-  fs.mkdirSync(payloadDir, { recursive: true })
+  const unpacked = path.join(outDir, 'win-unpacked')
+  const unpackedExe = path.join(unpacked, 'ExamAware.exe')
 
+  const configStep = ui.startStep('Prepare skin framework', `project ${PROJECT}`)
+  try {
+    if (!fs.existsSync(packagePy)) {
+      throw new Error(`NIUNIU_HOME does not contain package.py: ${packagePy}`)
+    }
+    if (!fs.existsSync(projectDir)) {
+      throw new Error(`NiuNiu skin project not found: ${projectDir}`)
+    }
+    // Payload directory for the framework (package.py only copies into an existing dir).
+    fs.rmSync(payloadDir, { recursive: true, force: true })
+    fs.mkdirSync(payloadDir, { recursive: true })
+    configStep.succeed(projectDir)
+  } catch (error) {
+    configStep.fail(describeError(error))
+    throw error
+  }
+
+  let result = null
   try {
     // 2. electron-builder produces the unpacked application, no NSIS.
     //    --skip-app-build reuses out/win-unpacked for fast installer-layer iterations.
-    const unpacked = path.join(outDir, 'win-unpacked')
-    const unpackedExe = path.join(unpacked, 'ExamAware.exe')
-    if (skipAppBuild) {
-      if (!fs.existsSync(unpackedExe)) {
-        throw new Error(
-          `--skip-app-build requires an existing app payload at ${unpackedExe}; run the full build:win:skinned first`
+    const buildStep = ui.startStep(
+      skipAppBuild ? 'Reuse existing unpacked app payload' : 'Build unpacked Windows application'
+    )
+    buildStep.pause()
+    try {
+      if (skipAppBuild) {
+        if (!fs.existsSync(unpackedExe)) {
+          throw new Error(
+            `--skip-app-build requires an existing app payload at ${unpackedExe}; run the full build:win:skinned first`
+          )
+        }
+        const mtime = fs.statSync(unpackedExe).mtime.toISOString()
+        ui.info(`WARNING: reusing app payload ${unpackedExe} (mtime ${mtime}); the payload may be stale`)
+        buildStep.succeed('reusing existing payload')
+      } else {
+        electronBuilder(['--win', '--dir', '--x64', '--publish=never'])
+        if (!fs.existsSync(unpackedExe)) {
+          throw new Error(`Expected unpacked application at ${unpacked}`)
+        }
+        buildStep.succeed()
+      }
+    } catch (error) {
+      buildStep.fail(describeError(error))
+      throw error
+    }
+
+    // 3-7. Hooks, overlay, installer patches, and license assets.
+    const overlayStep = ui.startStep('Apply overlay and installer configuration')
+    overlayStep.pause()
+    try {
+      // 3. Our NSIS hooks (committed) replace the vendor's empty hook file.
+      const hook = path.join(desktopRoot, 'build', 'niuniu', 'customize.nsh')
+      track(path.join(projectDir, 'customize.nsh'))
+      fs.copyFileSync(hook, path.join(projectDir, 'customize.nsh'))
+
+      // 4. Optional local-only style overlay mirrors the skin project layout.
+      const overlay = process.env.NIUNIU_OVERLAY
+      const hasOverlay = Boolean(overlay) && fs.existsSync(overlay)
+      if (hasOverlay) {
+        ui.info(`applying local overlay ${overlay}`)
+        copyTree(overlay, projectDir, track)
+      } else {
+        ui.info('no NIUNIU_OVERLAY configured; using the stock skin assets')
+      }
+
+      // 5. Maximum compression: 7z payload (mode 1, embedded) and solid LZMA in NSIS.
+      //    Both vendor files are backed up and restored in the finally block.
+      const sevenZipArgs = 'a -t7z -mx=9 -m0=lzma2 -ms=on'
+      track(path.join(home, 'makeapp.bat'))
+      patchTextFile(path.join(home, 'makeapp.bat'), (text) =>
+        text.replace(
+          '7z.exe a ".\\SetupScripts\\app.7z" ".\\%unpacked_file_path%\\*" -r',
+          `7z.exe ${sevenZipArgs} ".\\SetupScripts\\app.7z" ".\\%unpacked_file_path%\\*" -r`
         )
-      }
-      const mtime = fs.statSync(unpackedExe).mtime.toISOString()
-      log(`WARNING: reusing app payload ${unpackedExe} (mtime ${mtime}); the payload may be stale`)
-    } else {
-      electronBuilder(['--win', '--dir', '--x64', '--publish=never'])
-      if (!fs.existsSync(unpackedExe)) {
-        throw new Error(`Expected unpacked application at ${unpacked}`)
-      }
-    }
-
-    // 3. Our NSIS hooks (committed) replace the vendor's empty hook file.
-    const hook = path.join(desktopRoot, 'build', 'niuniu', 'customize.nsh')
-    track(path.join(projectDir, 'customize.nsh'))
-    fs.copyFileSync(hook, path.join(projectDir, 'customize.nsh'))
-
-    // 4. Optional local-only style overlay mirrors the skin project layout.
-    const overlay = process.env.NIUNIU_OVERLAY
-    if (overlay && fs.existsSync(overlay)) {
-      log('applying local overlay', overlay)
-      copyTree(overlay, projectDir, track)
-    } else {
-      log('no NIUNIU_OVERLAY configured; using the stock skin assets')
-    }
-
-    // 5. Maximum compression: 7z payload (mode 1, embedded) and solid LZMA in NSIS.
-    //    Both vendor files are backed up and restored in the finally block.
-    const sevenZipArgs = 'a -t7z -mx=9 -m0=lzma2 -ms=on'
-    track(path.join(home, 'makeapp.bat'))
-    patchTextFile(path.join(home, 'makeapp.bat'), (text) =>
-      text.replace(
-        '7z.exe a ".\\SetupScripts\\app.7z" ".\\%unpacked_file_path%\\*" -r',
-        `7z.exe ${sevenZipArgs} ".\\SetupScripts\\app.7z" ".\\%unpacked_file_path%\\*" -r`
       )
-    )
-    track(path.join(home, 'package_util.py'))
-    patchTextFile(path.join(home, 'package_util.py'), (text) =>
-      text.replace(
-        'cmd = f"7z.exe a \\"{dest_path}\\" \\"{src_files}\\" -r"',
-        `cmd = f"7z.exe ${sevenZipArgs} \\"{dest_path}\\" \\"{src_files}\\" -r"`
-      )
-    )
-    const nsi = path.join(projectDir, 'soft_setup.nsi')
-    track(nsi)
-    patchTextFile(nsi, (text) =>
-      text.replace(
-        '!include "..\\setup_control.nsh"',
-        'SetCompressor /SOLID lzma\nSetCompressorDictSize 64\n\n!include "..\\setup_control.nsh"'
-      )
-    )
-
-    // 6. Registry view: electron-builder uses 64-bit view on x64; the framework
-    //    hardcodes 32, which would create a second WOW6432Node uninstall entry.
-    for (const rel of ['SetupScripts/setup_control.nsh', 'SetupScripts/commonfunc.nsh']) {
-      const file = path.join(home, rel)
-      track(file)
-      patchTextFile(file, (text) => text.replaceAll('SetRegView 32', 'SetRegView 64'))
-    }
-
-    // 7. License page: GPL-3.0 from build/license.txt is the single source of truth.
-    //    Both language RTFs are generated (Chinese-only builds use 2052); vendor
-    //    EULA files are backed up and restored in the finally block.
-    const licenseText = fs.readFileSync(path.join(desktopRoot, 'build', 'license.txt'), 'utf8')
-    const licenseRtf = textToRtf(licenseText)
-    for (const name of ['licence_2052.rtf', 'licence_1033.rtf']) {
-      const target = path.join(projectDir, name)
-      track(target)
-      fs.writeFileSync(target, licenseRtf, 'utf8')
-    }
-    const licenseDump = process.env.NIUNIU_LICENSE_DUMP
-    if (licenseDump) {
-      fs.mkdirSync(licenseDump, { recursive: true })
-      for (const name of ['licence_2052', 'licence_1033']) {
-        fs.copyFileSync(
-          path.join(projectDir, `${name}.rtf`),
-          path.join(licenseDump, `${name}.generated.rtf`)
+      track(path.join(home, 'package_util.py'))
+      patchTextFile(path.join(home, 'package_util.py'), (text) =>
+        text.replace(
+          'cmd = f"7z.exe a \\"{dest_path}\\" \\"{src_files}\\" -r"',
+          `cmd = f"7z.exe ${sevenZipArgs} \\"{dest_path}\\" \\"{src_files}\\" -r"`
         )
+      )
+      const nsi = path.join(projectDir, 'soft_setup.nsi')
+      track(nsi)
+      patchTextFile(nsi, (text) =>
+        text.replace(
+          '!include "..\\setup_control.nsh"',
+          'SetCompressor /SOLID lzma\nSetCompressorDictSize 64\n\n!include "..\\setup_control.nsh"'
+        )
+      )
+
+      // 6. Registry view: electron-builder uses 64-bit view on x64; the framework
+      //    hardcodes 32, which would create a second WOW6432Node uninstall entry.
+      for (const rel of ['SetupScripts/setup_control.nsh', 'SetupScripts/commonfunc.nsh']) {
+        const file = path.join(home, rel)
+        track(file)
+        patchTextFile(file, (text) => text.replaceAll('SetRegView 32', 'SetRegView 64'))
       }
+
+      // 7. License page: GPL-3.0 from build/license.txt is the single source of truth.
+      //    Both language RTFs are generated (Chinese-only builds use 2052); vendor
+      //    EULA files are backed up and restored in the finally block.
+      const licenseText = fs.readFileSync(path.join(desktopRoot, 'build', 'license.txt'), 'utf8')
+      const licenseRtf = textToRtf(licenseText)
+      for (const name of ['licence_2052.rtf', 'licence_1033.rtf']) {
+        const target = path.join(projectDir, name)
+        track(target)
+        fs.writeFileSync(target, licenseRtf, 'utf8')
+      }
+      const licenseDump = process.env.NIUNIU_LICENSE_DUMP
+      if (licenseDump) {
+        fs.mkdirSync(licenseDump, { recursive: true })
+        for (const name of ['licence_2052', 'licence_1033']) {
+          fs.copyFileSync(
+            path.join(projectDir, `${name}.rtf`),
+            path.join(licenseDump, `${name}.generated.rtf`)
+          )
+        }
+      }
+      overlayStep.succeed(hasOverlay ? `overlay ${overlay}` : 'stock skin assets')
+    } catch (error) {
+      overlayStep.fail(describeError(error))
+      throw error
     }
 
     // 8. Framework CLI (vendor-recommended post-step; no GUI, no build-for-electron.bat).
-    run(
-      python,
-      [
-        'package.py',
-        `--project_name=${PROJECT}`,
-        '--package_mode=1',
-        '--need_sign=False',
-        '--build_for_electron=False',
-        `--files_toinstall_name=${payloadName}`,
-        `--src_files_dir=${unpacked}`,
-        '--PRODUCT_NAME=ExamAware',
-        '--PRODUCT_NAME_EN=ExamAware',
-        `--PRODUCT_PATHNAME=${PRODUCT_IDENTITY}`,
-        `--PRODUCT_VERSION=${version}`,
-        '--EXE_NAME=ExamAware.exe',
-        '--INSTALL_LOCATION_KEY=InstallLocation',
-        '--INSTALL_APPEND_PATH=ExamAware',
-        '--INSTALL_DEFALT_SETUPPATH=$PROGRAMFILES64\\ExamAware',
-        '--INSTALL_MODE_ALL_USERS=all',
-        '--INSTALL_EXECUTION_LEVEL=admin',
-        `--INSTALL_OUTPUT_NAME=${OUTPUT_NAME}`,
-        '--INSTALL_DEFAULT_SHOTCUT=1',
-        '--INSTALL_DEFAULT_AUTORUN=0',
-        '--TEST_SLEEP=0',
-        '--generate_latest_file=True'
-      ],
-      { cwd: home, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
-    )
+    const packageStep = ui.startStep('Package installer with NiuNiu skin', OUTPUT_NAME)
+    packageStep.pause()
+    try {
+      run(
+        python,
+        [
+          'package.py',
+          `--project_name=${PROJECT}`,
+          '--package_mode=1',
+          '--need_sign=False',
+          '--build_for_electron=False',
+          `--files_toinstall_name=${payloadName}`,
+          `--src_files_dir=${unpacked}`,
+          '--PRODUCT_NAME=ExamAware',
+          '--PRODUCT_NAME_EN=ExamAware',
+          `--PRODUCT_PATHNAME=${PRODUCT_IDENTITY}`,
+          `--PRODUCT_VERSION=${version}`,
+          '--EXE_NAME=ExamAware.exe',
+          '--INSTALL_LOCATION_KEY=InstallLocation',
+          '--INSTALL_APPEND_PATH=ExamAware',
+          '--INSTALL_DEFALT_SETUPPATH=$PROGRAMFILES64\\ExamAware',
+          '--INSTALL_MODE_ALL_USERS=all',
+          '--INSTALL_EXECUTION_LEVEL=admin',
+          `--INSTALL_OUTPUT_NAME=${OUTPUT_NAME}`,
+          '--INSTALL_DEFAULT_SHOTCUT=1',
+          '--INSTALL_DEFAULT_AUTORUN=0',
+          '--TEST_SLEEP=0',
+          '--generate_latest_file=True'
+        ],
+        { cwd: home, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }
+      )
+      packageStep.succeed()
+    } catch (error) {
+      packageStep.fail(describeError(error))
+      throw error
+    }
 
     // 9. Publish only the installer and update metadata into electron-builder's out/.
-    fs.mkdirSync(outDir, { recursive: true })
-    const builtInstaller = path.join(home, 'Output', OUTPUT_NAME)
-    if (!fs.existsSync(builtInstaller)) {
-      throw new Error(`Framework did not produce ${builtInstaller}`)
+    const collectStep = ui.startStep('Collect installer artifacts')
+    try {
+      fs.mkdirSync(outDir, { recursive: true })
+      const builtInstaller = path.join(home, 'Output', OUTPUT_NAME)
+      if (!fs.existsSync(builtInstaller)) {
+        throw new Error(`Framework did not produce ${builtInstaller}`)
+      }
+      const installerOut = path.join(outDir, OUTPUT_NAME)
+      fs.copyFileSync(builtInstaller, installerOut)
+      const latest = path.join(home, 'Output', 'latest.yml')
+      const latestOut = path.join(outDir, 'latest.yml')
+      const hasLatest = fs.existsSync(latest)
+      if (hasLatest) fs.copyFileSync(latest, latestOut)
+      const size = fs.statSync(installerOut).size
+      result = { installerOut, size, latestOut: hasLatest ? latestOut : null }
+      collectStep.succeed(`${OUTPUT_NAME} (${ui.formatBytes(size)})`)
+    } catch (error) {
+      collectStep.fail(describeError(error))
+      throw error
     }
-    fs.copyFileSync(builtInstaller, path.join(outDir, OUTPUT_NAME))
-    const latest = path.join(home, 'Output', 'latest.yml')
-    if (fs.existsSync(latest)) fs.copyFileSync(latest, path.join(outDir, 'latest.yml'))
-    log('skinned installer:', path.join(outDir, OUTPUT_NAME))
   } finally {
     for (const state of touched.reverse()) {
       try {
@@ -290,23 +383,52 @@ function skinnedBuild() {
     }
     fs.rmSync(payloadDir, { recursive: true, force: true })
   }
+
+  ui.info(`skinned installer: ${result.installerOut}`)
+  ui.success(
+    'Windows installer is ready',
+    [
+      `Artifact: ${result.installerOut}`,
+      `Size: ${ui.formatBytes(result.size)}`,
+      `Update metadata: ${result.latestOut ?? 'latest.yml not produced'}`
+    ],
+    ['Upload the installer and latest.yml from packages/desktop/out.']
+  )
 }
 
 try {
   const home = process.env.NIUNIU_HOME
-  const hasFramework = Boolean(home) && fs.existsSync(path.join(path.resolve(home), 'package.py'))
+  const resolvedHome = home ? path.resolve(home) : null
+  const hasFramework = Boolean(home) && fs.existsSync(path.join(resolvedHome, 'package.py'))
+
+  ui.header([
+    `Version ${version}`,
+    `Project ${PROJECT}`,
+    `Output ${path.join(outDir, OUTPUT_NAME)}`,
+    hasFramework ? `Skin framework ${resolvedHome}` : 'Skin framework not configured',
+    skipAppBuild ? 'Payload mode reuse existing out/win-unpacked' : 'Payload mode rebuild'
+  ])
+
+  const preflightStep = ui.startStep('Preflight configuration')
   if (process.env.NIUNIU_REQUIRE_SKINNED === '1' && !hasFramework) {
+    preflightStep.fail('NIUNIU_HOME/package.py is missing')
     throw new Error(
       'NIUNIU_REQUIRE_SKINNED=1 but NIUNIU_HOME/package.py is missing; refusing the stock NSIS fallback'
     )
   }
+  preflightStep.succeed(
+    hasFramework ? 'skin framework available' : 'stock electron-builder NSIS fallback'
+  )
+
   if (hasFramework) {
-    skinnedBuild()
+    skinnedBuild(resolvedHome)
   } else {
     stockBuild()
   }
   process.exit(0)
 } catch (error) {
-  console.error('[build-win-skinned] FAILED:', error.message)
+  errorUi.error(error, [
+    'Verify NIUNIU_HOME, NIUNIU_OVERLAY, and Python availability, then rerun pnpm desktop:build:win:skinned.'
+  ])
   process.exit(1)
 }

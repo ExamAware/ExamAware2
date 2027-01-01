@@ -4,7 +4,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
-import { ensureOhosWorkspace } from './prepare-ohos-project.mjs'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
+import { ensureOhosWorkspace, resolveOhosWorkspace } from './prepare-ohos-project.mjs'
 
 loadLocalEnv()
 
@@ -79,6 +80,8 @@ function runCommand(command, args, options) {
   })
 }
 
+const ui = createCliUI({ name: 'build-hmos-hap', title: 'ExamAware | HarmonyOS HAP build' })
+
 async function main() {
   const studioHome = findStudioHome()
   const hvigor = findHvigorw(studioHome)
@@ -102,6 +105,16 @@ async function main() {
     )
   }
 
+  ui.header([
+    `DevEco home ${studioHome ?? 'not detected'}`,
+    `SDK ${sdk?.path ?? 'not found'}`,
+    `Workspace ${resolveOhosWorkspace()}`
+  ])
+  ui.panel('Prerequisites', [
+    `${sdk && existsSync(sdk.path) ? 'Ready' : 'Missing'} HarmonyOS SDK`,
+    `${hvigor ? 'Ready' : 'Missing'} hvigorw`,
+    `${ohpm ? 'Ready' : 'Missing'} ohpm`
+  ])
   if (missing.length > 0) {
     throw new Error(
       `HarmonyOS build prerequisites are missing:\n${missing.join('\n')}\n` +
@@ -109,19 +122,35 @@ async function main() {
     )
   }
 
-  const hapRoot = await ensureOhosWorkspace()
+  const workspaceStep = ui.startStep('Prepare HarmonyOS workspace')
+  let hapRoot
+  try {
+    workspaceStep.pause()
+    hapRoot = await ensureOhosWorkspace()
+    workspaceStep.succeed(hapRoot)
+  } catch (error) {
+    workspaceStep.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
   const hapOutputDir = path.join(hapRoot, 'electron', 'build', 'default', 'outputs', 'default')
   const generatedHap = path.join(hapOutputDir, 'electron-default-unsigned.hap')
   const releaseHap = path.join(hapOutputDir, 'examaware-harmonyos-pc-unsigned.hap')
   const buildEnv = { ...process.env, DEVECO_SDK_HOME: sdk.path }
 
-  console.log('[build-hmos-hap] ohpm install --all')
-  await runCommand(ohpm, ['install', '--all'], {
-    cwd: hapRoot,
-    env: buildEnv,
-    stdio: 'inherit',
-    shell: process.platform === 'win32'
-  })
+  const ohpmStep = ui.startStep('Install HarmonyOS dependencies')
+  ohpmStep.pause()
+  try {
+    await runCommand(ohpm, ['install', '--all'], {
+      cwd: hapRoot,
+      env: buildEnv,
+      stdio: 'inherit',
+      shell: process.platform === 'win32'
+    })
+    ohpmStep.succeed()
+  } catch (error) {
+    ohpmStep.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
 
   const args = [
     '--mode',
@@ -139,23 +168,32 @@ async function main() {
     '--no-daemon'
   ]
 
-  await runCommand(hvigor, args, {
-    cwd: hapRoot,
-    env: buildEnv,
-    stdio: 'inherit',
-    shell: process.platform === 'win32'
-  })
+  const hvigorStep = ui.startStep('Assemble unsigned HAP')
+  hvigorStep.pause()
+  try {
+    await runCommand(hvigor, args, {
+      cwd: hapRoot,
+      env: buildEnv,
+      stdio: 'inherit',
+      shell: process.platform === 'win32'
+    })
+    hvigorStep.succeed()
+  } catch (error) {
+    hvigorStep.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
 
   if (!existsSync(generatedHap)) {
     throw new Error(`Generated HAP is missing: ${generatedHap}`)
   }
   await fs.rm(releaseHap, { force: true })
   await fs.rename(generatedHap, releaseHap)
-  console.log(`[build-hmos-hap] ${releaseHap}`)
+  const artifact = await fs.stat(releaseHap)
+  ui.success('Unsigned HAP is ready', [`Artifact: ${releaseHap}`, `Size: ${ui.formatBytes(artifact.size)}`])
 }
 
 main().catch((error) => {
-  console.error(`[build-hmos-hap] ${error instanceof Error ? error.message : error}`)
-  if (typeof error?.exitCode === 'number') process.exitCode = error.exitCode
-  else process.exitCode = 1
+  const exitCode = typeof error?.exitCode === 'number' ? error.exitCode : 1
+  ui.error(error, ['Verify DevEco Studio, HarmonyOS SDK, hvigorw, and ohpm settings.'])
+  process.exitCode = exitCode
 })

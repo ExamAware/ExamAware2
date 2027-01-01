@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  statSync,
   rmSync,
   writeFileSync
 } from 'node:fs'
@@ -14,6 +15,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   downloadVendorArchive,
+  prepareOhosWorkspace,
   resolveVendorDownloadUrls,
   resolveVendorSource
 } from '../scripts/prepare-ohos-project.mjs'
@@ -267,5 +269,33 @@ describe('OHOS vendor automatic download', () => {
       )
     ).rejects.toThrow(/OHOS_VENDOR_OFFLINE=1/)
     expect(requests).toBe(0)
+  })
+})
+
+describe('OHOS workspace refresh', () => {
+  it('keeps the workspace root while replacing stale generated contents', async () => {
+    const root = createTempDir()
+    const vendor = join(root, 'vendor')
+    const workspace = join(root, 'workspace')
+    writePreparedVendor(vendor)
+
+    await prepareOhosWorkspace({
+      force: true,
+      env: { OHOS_VENDOR_DIR: vendor, OHOS_HAP_PATH: workspace }
+    })
+    const originalInode = statSync(workspace).ino
+    writeFileSync(join(workspace, 'stale-from-previous-generation.txt'), 'stale')
+
+    await prepareOhosWorkspace({
+      force: true,
+      env: { OHOS_VENDOR_DIR: vendor, OHOS_HAP_PATH: workspace }
+    })
+
+    expect(statSync(workspace).isDirectory()).toBe(true)
+    if (originalInode !== 0) expect(statSync(workspace).ino).toBe(originalInode)
+    expect(existsSync(join(workspace, 'stale-from-previous-generation.txt'))).toBe(false)
+    expect(readFileSync(join(workspace, 'AppScope/app.json5'), 'utf8')).toContain(
+      'org.examaware.desktop2'
+    )
   })
 })

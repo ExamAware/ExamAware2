@@ -8,6 +8,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
+import { createCliUI } from '../../../scripts/lib/cli-ui.mjs'
 
 loadLocalEnv()
 
@@ -130,60 +131,7 @@ function describeError(error) {
   return `${error.message}${cause}`
 }
 
-function createDownloadProgress(label) {
-  const stream = process.stderr
-  const isTty = Boolean(stream.isTTY)
-  let totalBytes = 0
-  let lastPercent = -1
-  let lastBytes = 0
-  let lastTime = Date.now()
-  let wrote = false
-
-  return {
-    setTotal(bytes) {
-      totalBytes = bytes
-    },
-    update(downloaded) {
-      if (totalBytes > 0) {
-        const percent = Math.min(100, Math.floor((downloaded / totalBytes) * 100))
-        if (isTty) {
-          if (percent === lastPercent) return
-          lastPercent = percent
-          wrote = true
-          stream.write(
-            `\r[prepare-ohos-project] downloading ${label}: ${percent}% ` +
-              `(${formatMegabytes(downloaded)} / ${formatMegabytes(totalBytes)})`
-          )
-        } else if (percent >= lastPercent + 10 || percent === 100) {
-          lastPercent = percent
-          wrote = true
-          stream.write(
-            `[prepare-ohos-project] downloading ${label}: ${percent}% ` +
-              `(${formatMegabytes(downloaded)} / ${formatMegabytes(totalBytes)})\n`
-          )
-        }
-        return
-      }
-      const now = Date.now()
-      if (now - lastTime >= 5000 || downloaded - lastBytes >= 25 * 1024 * 1024) {
-        lastTime = now
-        lastBytes = downloaded
-        wrote = true
-        stream.write(
-          `[prepare-ohos-project] downloading ${label}: ${formatMegabytes(downloaded)}\n`
-        )
-      }
-    },
-    finish() {
-      if (isTty && wrote) stream.write('\n')
-    },
-    abort() {
-      if (isTty && wrote) stream.write('\n')
-    }
-  }
-}
-
-async function downloadFile(url, tempFile, { sha256, label }) {
+async function downloadFile(url, tempFile, { sha256, label, ui }) {
   let response
   try {
     response = await fetch(url, {
@@ -206,8 +154,8 @@ async function downloadFile(url, tempFile, { sha256, label }) {
   if (!response.body) throw new Error('empty response body')
 
   const totalBytes = Number(response.headers.get('content-length')) || 0
-  const progress = createDownloadProgress(label)
-  progress.setTotal(totalBytes)
+  ui?.pause()
+  const progress = ui?.progress(label, totalBytes)
   const hash = createHash('sha256')
   let downloaded = 0
 
@@ -218,22 +166,25 @@ async function downloadFile(url, tempFile, { sha256, label }) {
         transform(chunk, _encoding, callback) {
           hash.update(chunk)
           downloaded += chunk.length
-          progress.update(downloaded)
+          progress?.update(downloaded)
           callback(null, chunk)
         }
       }),
       createWriteStream(tempFile, { flags: 'wx' })
     )
-    progress.finish()
+    progress?.finish()
   } catch (error) {
-    progress.abort()
+    progress?.abort()
     throw new Error(`download failed: ${describeError(error)}`)
   }
 
   const actual = hash.digest('hex')
+  const checksumStep = ui?.startStep('Verify vendor archive checksum')
   if (sha256 && actual !== sha256) {
+    checksumStep?.fail('checksum mismatch')
     throw new Error(`checksum mismatch: expected ${sha256}, actual ${actual}`)
   }
+  checksumStep?.succeed(sha256 ? 'SHA-256 verified' : 'no manifest checksum configured')
   return downloaded
 }
 
@@ -292,7 +243,13 @@ function createVendorSourceError(manifest, cacheLayout, { offline = false, failu
 
 export async function downloadVendorArchive(
   manifest,
-  { cacheDir, env = process.env, urls = resolveVendorDownloadUrls(manifest, env), log = console.log } = {}
+  {
+    cacheDir,
+    env = process.env,
+    urls = resolveVendorDownloadUrls(manifest, env),
+    log = console.log,
+    ui = createCliUI({ name: 'prepare-ohos-project' })
+  } = {}
 ) {
   if (!cacheDir) throw new Error('downloadVendorArchive requires a cacheDir')
   const candidates = [...new Set((urls || []).map((entry) => entry.trim()).filter(Boolean))]
@@ -324,12 +281,15 @@ export async function downloadVendorArchive(
       cacheDir,
       `.${manifest.archiveName}.${process.pid}.${randomUUID()}.part`
     )
+    const step = ui?.startStep('Download vendor archive', `mirror ${index + 1} of ${candidates.length}`)
     try {
       const size = await downloadFile(url, tempFile, {
         sha256: manifest.sha256,
-        label: manifest.archiveName
+        label: manifest.archiveName,
+        ui
       })
       await moveFileIntoPlace(tempFile, destination)
+      step?.succeed(formatMegabytes(size))
       log(
         `[prepare-ohos-project] downloaded ${manifest.archiveName} (${formatMegabytes(size)}) -> ${destination}`
       )
@@ -337,6 +297,7 @@ export async function downloadVendorArchive(
     } catch (error) {
       await fs.rm(tempFile, { force: true }).catch(() => {})
       const reason = describeError(error)
+      step?.fail(reason)
       failures.push({ url, reason })
       log(`[prepare-ohos-project] vendor download failed from ${url}: ${reason}`)
     }
@@ -418,7 +379,12 @@ async function extractVendorArchive(manifest, archive, cacheBase, env) {
   return cachedVendor
 }
 
-export async function resolveVendorSource(manifest, env = process.env, cacheOptions = {}) {
+export async function resolveVendorSource(
+  manifest,
+  env = process.env,
+  cacheOptions = {},
+  ui = createCliUI({ name: 'prepare-ohos-project' })
+) {
   const cacheLayout = resolveCacheLayout(env, cacheOptions)
   const explicitDir = env.OHOS_VENDOR_DIR?.trim()
   if (explicitDir) {
@@ -475,7 +441,8 @@ export async function resolveVendorSource(manifest, env = process.env, cacheOpti
   const archive = await downloadVendorArchive(manifest, {
     cacheDir: cacheLayout.extractionBase,
     env,
-    urls
+    urls,
+    ui
   })
   return { type: 'archive', archive, cacheBase: cacheLayout.extractionBase }
 }
@@ -492,7 +459,11 @@ async function validateWorkspace(target) {
   }
 }
 
-export async function prepareOhosWorkspace({ force = false, env = process.env } = {}) {
+export async function prepareOhosWorkspace({
+  force = false,
+  env = process.env,
+  ui = createCliUI({ name: 'prepare-ohos-project', title: 'ExamAware | HarmonyOS workspace' })
+} = {}) {
   const manifest = await loadVendorManifest()
   if (!existsSync(overlayRoot)) {
     throw new Error(`ExamAware OHOS overlay directory was not found: ${overlayRoot}`)
@@ -500,38 +471,91 @@ export async function prepareOhosWorkspace({ force = false, env = process.env } 
 
   const target = resolveOhosWorkspace(env)
   const customTarget = Boolean(env.OHOS_HAP_PATH?.trim())
+  const sourceMode = env.OHOS_VENDOR_DIR?.trim()
+    ? 'extracted vendor directory'
+    : env.OHOS_VENDOR_ARCHIVE?.trim()
+      ? 'vendor archive'
+      : isOhosVendorOffline(env)
+        ? 'offline cache'
+        : 'automatic cache or download'
+  ui.header([`Vendor ${manifest.version}`, `Workspace ${target}`, `Source ${sourceMode}`])
+
   if (customTarget && !force && (await isPreparedWorkspace(target))) {
-    console.log(`[prepare-ohos-project] using existing OHOS_HAP_PATH workspace: ${target}`)
+    ui.info(`Using existing OHOS_HAP_PATH workspace: ${target}`)
+    ui.success('Workspace is ready', [`Workspace: ${target}`], ['pnpm ohos:sync', 'pnpm ohos:build:hap'])
     return target
   }
 
-  const source = await resolveVendorSource(manifest, env)
-  const vendorDir =
-    source.type === 'dir'
-      ? source.dir
-      : await extractVendorArchive(manifest, source.archive, source.cacheBase, env)
-  console.log(`[prepare-ohos-project] vendor ${manifest.version}: ${vendorDir}`)
+  const sourceStep = ui.startStep('Resolve vendor source')
+  let source
+  try {
+    source = await resolveVendorSource(manifest, env, {}, ui)
+    sourceStep.succeed(source.type === 'dir' ? 'existing extracted source' : 'archive ready')
+  } catch (error) {
+    sourceStep.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
 
-  await fs.rm(target, { recursive: true, force: true })
-  await fs.mkdir(path.dirname(target), { recursive: true })
-  await fs.cp(vendorDir, target, { recursive: true, force: true, dereference: true })
-  await fs.cp(overlayRoot, target, { recursive: true, force: true })
+  let vendorDir
+  if (source.type === 'dir') {
+    vendorDir = source.dir
+  } else {
+    const extractionStep = ui.startStep('Extract vendor archive', formatMegabytes((await fs.stat(source.archive)).size))
+    try {
+      vendorDir = await extractVendorArchive(manifest, source.archive, source.cacheBase, env)
+      extractionStep.succeed(vendorDir)
+    } catch (error) {
+      extractionStep.fail(error instanceof Error ? error.message : String(error))
+      throw error
+    }
+  }
+  ui.info(`Vendor ${manifest.version}: ${vendorDir}`)
 
-  const appPlaceholder = path.join(
-    target,
-    'web_engine',
-    'src',
-    'main',
-    'resources',
-    'resfile',
-    'resources',
-    'app'
-  )
-  await fs.rm(appPlaceholder, { recursive: true, force: true })
-  await fs.mkdir(appPlaceholder, { recursive: true })
+  const overlayStep = ui.startStep('Apply app overlay and validate workspace')
+  try {
+    await fs.mkdir(path.dirname(target), { recursive: true })
+    try {
+      await fs.mkdir(target, { recursive: true })
+    } catch (error) {
+      if (error?.code === 'EEXIST') {
+        const stat = await fs.stat(target).catch(() => null)
+        if (!stat?.isDirectory()) {
+          throw new Error(`OHOS workspace path exists but is not a directory: ${target}`)
+        }
+      } else {
+        throw error
+      }
+    }
+    const existingEntries = await fs.readdir(target)
+    for (const entry of existingEntries) {
+      await fs.rm(path.join(target, entry), { recursive: true, force: true })
+    }
+    await fs.cp(vendorDir, target, { recursive: true, force: true, dereference: true })
+    await fs.cp(overlayRoot, target, { recursive: true, force: true })
 
-  await validateWorkspace(target)
-  console.log(`[prepare-ohos-project] ${manifest.version} + app overlay -> ${target}`)
+    const appPlaceholder = path.join(
+      target,
+      'web_engine',
+      'src',
+      'main',
+      'resources',
+      'resfile',
+      'resources',
+      'app'
+    )
+    await fs.rm(appPlaceholder, { recursive: true, force: true })
+    await fs.mkdir(appPlaceholder, { recursive: true })
+    await validateWorkspace(target)
+    overlayStep.succeed()
+  } catch (error) {
+    overlayStep.fail(error instanceof Error ? error.message : String(error))
+    throw error
+  }
+
+  ui.success('HarmonyOS workspace prepared', [`Workspace: ${target}`, `Vendor: ${manifest.version}`], [
+    'pnpm ohos:sync',
+    'pnpm ohos:build:hap'
+  ])
   return target
 }
 
@@ -554,6 +578,8 @@ Vendor is resolved from .env.local overrides, the repo-local .vendor-cache
 (archive or extracted cache), or the OS user cache. If no local copy exists,
 the archive is downloaded automatically to the vendor cache unless
 OHOS_VENDOR_OFFLINE=1 is set.
+Terminal output is plain automatically in CI, non-TTY, TERM=dumb, or with NO_COLOR.
+Set FORCE_COLOR=1 to force ANSI color, or EXAMAWARE_UI=plain for stable plain output.
 `
 
 function parseCliArgs(argv) {
@@ -606,7 +632,8 @@ if (isMain) {
       await prepareOhosWorkspace({ force, env })
     }
   } catch (error) {
-    console.error(`[prepare-ohos-project] ${error instanceof Error ? error.message : error}`)
+    const ui = createCliUI({ name: 'prepare-ohos-project', title: 'ExamAware | HarmonyOS workspace' })
+    ui.error(error, ['Check vendor settings in .env.local or run with --help for setup options.'])
     process.exitCode = 1
   }
 }
