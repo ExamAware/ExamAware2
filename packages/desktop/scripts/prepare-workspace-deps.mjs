@@ -13,10 +13,6 @@ const outputDir = path.join(desktopRoot, 'out')
 
 const packagesToMirror = [
   {
-    name: '@dsz-examaware/control-protocol',
-    source: path.join(workspaceRoot, 'control-protocol')
-  },
-  {
     name: '@dsz-examaware/core',
     source: path.join(workspaceRoot, 'core')
   },

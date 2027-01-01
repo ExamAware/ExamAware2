@@ -198,10 +198,6 @@ jobs:
         shell: bash
         run: pnpm --filter @dsz-examaware/plugin-sdk build
 
-      - name: Build control protocol
-        shell: bash
-        run: pnpm control:protocol:build
-
       - name: Build desktop application
         shell: bash
         run: pnpm ${{ matrix.build_script }}

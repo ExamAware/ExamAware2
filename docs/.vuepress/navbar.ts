@@ -13,7 +13,6 @@ export default navbar([
     prefix: '/usage/',
     children: [
       { text: '使用指南', link: '/' },
-      { text: '集控部署', link: 'control-deploy' },
       { text: 'Deep Link 清单', link: 'deeplink' }
     ]
   },
