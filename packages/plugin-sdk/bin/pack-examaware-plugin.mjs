@@ -55,6 +55,11 @@ async function main() {
     archive.file(readmePath, { name: 'README.md' });
   }
 
+  const licensePath = findLicense(cwd);
+  if (licensePath) {
+    archive.file(licensePath, { name: 'LICENSE' });
+  }
+
   const schemaPath = resolveSchemaPath(cwd, pkg.examaware);
   if (schemaPath) {
     archive.file(schemaPath, { name: path.relative(cwd, schemaPath) });
@@ -82,6 +87,19 @@ function findReadme(cwd) {
     if (fs.existsSync(full)) return full;
   }
   return null;
+}
+
+function findLicense(cwd) {
+  const candidates = fs
+    .readdirSync(cwd, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .filter((name) => /^licen[sc]e(?:\..+)?$/i.test(name))
+    .sort((a, b) => {
+      const rank = (name) => (name.toLowerCase() === 'license' ? 0 : 1);
+      return rank(a) - rank(b) || a.localeCompare(b);
+    });
+  return candidates.length > 0 ? path.join(cwd, candidates[0]) : null;
 }
 
 function resolveSchemaPath(cwd, manifest) {
