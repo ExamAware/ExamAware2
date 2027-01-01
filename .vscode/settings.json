@@ -1,0 +1,25 @@
+{
+  "npm.packageManager": "pnpm",
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
+  "js/ts.tsserver.maxMemory": 6144,
+  "js/ts.preferences.includePackageJsonAutoImports": "on",
+  "eslint.useFlatConfig": true,
+  "eslint.validate": ["javascript", "typescript", "vue"],
+  "[javascript][typescript][vue]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/out": true,
+    "**/coverage": true,
+    "**/*.tsbuildinfo": true,
+    "docs/.vuepress/.cache": true,
+    "docs/.vuepress/.temp": true
+  },
+  "files.watcherExclude": {
+    "**/node_modules/**": true,
+    "**/dist/**": true,
+    "**/out/**": true
+  }
+}

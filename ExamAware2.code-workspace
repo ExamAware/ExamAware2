@@ -1,0 +1,207 @@
+{
+  "folders": [
+    {
+      "name": "ExamAware2 知试",
+      "path": "."
+    },
+    {
+      "name": "ExamAware Control 集控",
+      "path": "../ExamAware2-Projects/examaware-control"
+    },
+    {
+      "name": "Plugin 宝中考试时钟",
+      "path": "../ExamAware2-Projects/examaware-plugin-baozhong-exam-clock"
+    },
+    {
+      "name": "Plugin 铃声工厂",
+      "path": "../ExamAware2-Projects/examaware-plugin-ringtone-factory"
+    }
+  ],
+  "settings": {
+    "npm.packageManager": "pnpm",
+    "js/ts.tsserver.maxMemory": 6144,
+    "js/ts.preferences.includePackageJsonAutoImports": "on",
+    "eslint.useFlatConfig": true,
+    "eslint.validate": ["javascript", "typescript", "vue"],
+    "[javascript][typescript][vue]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/dist": true,
+      "**/out": true,
+      "**/coverage": true,
+      "**/*.tsbuildinfo": true,
+      "docs/.vuepress/.cache": true,
+      "docs/.vuepress/.temp": true
+    },
+    "files.watcherExclude": {
+      "**/node_modules/**": true,
+      "**/dist/**": true,
+      "**/out/**": true
+    },
+    "terminal.integrated.cwd": "${workspaceFolder:ExamAware2 知试}"
+  },
+  "extensions": {
+    "recommendations": [
+      "Vue.volar",
+      "dbaeumer.vscode-eslint",
+      "esbenp.prettier-vscode",
+      "EditorConfig.EditorConfig",
+      "ms-azuretools.vscode-containers"
+    ],
+    "unwantedRecommendations": ["octref.vetur"]
+  },
+  "launch": {
+    "compounds": [
+      {
+        "name": "ExamAware: Attach Desktop + Control Server",
+        "configurations": [
+          "Desktop: Electron Main",
+          "Desktop: Electron Renderer",
+          "Control: Attach to Server"
+        ],
+        "stopAll": true
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "ExamAware: Control DB Up",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "db:up"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control DB Migrate",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "db:migrate"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control DB Setup",
+        "dependsOn": ["ExamAware: Control DB Up", "ExamAware: Control DB Migrate"],
+        "dependsOrder": "sequence",
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Protocol Watch",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "protocol:dev"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Server Dev",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "server:dev"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Console Dev",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "console:dev"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Dev Processes",
+        "dependsOn": [
+          "ExamAware: Control Protocol Watch",
+          "ExamAware: Control Server Dev",
+          "ExamAware: Control Console Dev"
+        ],
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Dev Stack",
+        "dependsOn": ["ExamAware: Control DB Setup", "ExamAware: Control Dev Processes"],
+        "dependsOrder": "sequence",
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Control Build",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "control:build"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware Control 集控}"
+        },
+        "problemMatcher": [],
+        "group": {
+          "kind": "build"
+        }
+      },
+      {
+        "label": "ExamAware: Desktop Dev",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "dev"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware2 知试}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Desktop Dev (Local Control Protocol)",
+        "type": "shell",
+        "command": "node",
+        "args": ["scripts/dev-local-protocol.mjs"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware2 知试}"
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "ExamAware: Desktop Build",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["run", "build"],
+        "options": {
+          "cwd": "${workspaceFolder:ExamAware2 知试}"
+        },
+        "problemMatcher": [],
+        "group": {
+          "kind": "build"
+        }
+      },
+      {
+        "label": "ExamAware: Build Both",
+        "dependsOn": ["ExamAware: Desktop Build", "ExamAware: Control Build"],
+        "problemMatcher": [],
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      },
+      {
+        "label": "ExamAware: Full Stack",
+        "dependsOn": [
+          "ExamAware: Control Dev Stack",
+          "ExamAware: Desktop Dev (Local Control Protocol)"
+        ],
+        "problemMatcher": []
+      }
+    ]
+  }
+}

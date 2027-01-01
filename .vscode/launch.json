@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Desktop: Electron Main",
+      "type": "node",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 5858,
+      "restart": true,
+      "sourceMaps": true,
+      "outFiles": [
+        "${workspaceFolder}/packages/desktop/dist/main/**/*.js",
+        "${workspaceFolder}/packages/desktop/dist/preload/**/*.js"
+      ],
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "name": "Desktop: Electron Renderer",
+      "type": "chrome",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9222,
+      "webRoot": "${workspaceFolder}/packages/desktop/src/renderer",
+      "sourceMaps": true
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Desktop: Electron Main + Renderer",
+      "configurations": ["Desktop: Electron Main", "Desktop: Electron Renderer"],
+      "stopAll": true
+    }
+  ]
+}

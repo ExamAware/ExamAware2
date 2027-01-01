@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import vue from '@vitejs/plugin-vue'
@@ -37,8 +38,58 @@ export function resolveBuildGitHash(env: NodeJS.ProcessEnv = process.env): strin
   }
 }
 
+const LOCAL_CONTROL_PROTOCOL_ENV = 'EXAMAWARE_CONTROL_PROTOCOL_SRC'
+
+interface LocalControlProtocolSource {
+  packageRoot: string
+  index: string
+  examConfig: string
+}
+
+function resolveLocalControlProtocol(
+  env: NodeJS.ProcessEnv = process.env
+): LocalControlProtocolSource | null {
+  const configured = env[LOCAL_CONTROL_PROTOCOL_ENV]?.trim()
+  if (!configured) return null
+
+  const target = resolve(configured)
+  const indexPath = target.endsWith('.ts') ? target : resolve(target, 'index.ts')
+  if (!existsSync(indexPath)) {
+    throw new Error(
+      `${LOCAL_CONTROL_PROTOCOL_ENV} 指向的控制协议源码不存在: ${indexPath} ` +
+        '(应指向 packages/control-protocol/src 或其 index.ts)'
+    )
+  }
+
+  const sourceDir = resolve(indexPath, '..')
+  return {
+    packageRoot: resolve(sourceDir, '..'),
+    index: indexPath,
+    examConfig: resolve(sourceDir, 'exam-config.ts')
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production'
+  const localControlProtocol = resolveLocalControlProtocol()
+  const localControlProtocolAliases = localControlProtocol
+    ? [
+        {
+          find: '@dsz-examaware/control-protocol/exam-config',
+          replacement: localControlProtocol.examConfig
+        },
+        {
+          find: '@dsz-examaware/control-protocol',
+          replacement: localControlProtocol.index
+        }
+      ]
+    : []
+  const bundledDependencies = [
+    '@dsz-examaware/core',
+    '@dsz-examaware/player',
+    '@dsz-examaware/rpc',
+    ...(localControlProtocol ? ['@dsz-examaware/control-protocol'] : [])
+  ]
   const buildConstants = {
     __EXAMAWARE_GIT_HASH__: JSON.stringify(resolveBuildGitHash())
   }
@@ -48,21 +99,13 @@ export default defineConfig(({ mode }) => {
       define: buildConstants,
       plugins: [
         externalizeDepsPlugin({
-          exclude: [
-            '@dsz-examaware/control-protocol',
-            '@dsz-examaware/core',
-            '@dsz-examaware/player',
-            '@dsz-examaware/rpc'
-          ]
+          exclude: bundledDependencies
         })
       ],
       resolve: {
         alias: [
           { find: '@app/package.json', replacement: resolve(__dirname, 'package.json') },
-          {
-            find: '@dsz-examaware/control-protocol',
-            replacement: resolve(__dirname, '../control-protocol/src/index.ts')
-          },
+          ...localControlProtocolAliases,
           ...(!isProduction
             ? [{ find: '@dsz-examaware/rpc', replacement: resolve(__dirname, '../rpc/src') }]
             : [])
@@ -84,12 +127,13 @@ export default defineConfig(({ mode }) => {
       define: buildConstants,
       plugins: [
         externalizeDepsPlugin({
-          exclude: ['@dsz-examaware/core', '@dsz-examaware/player', '@dsz-examaware/rpc']
+          exclude: bundledDependencies
         })
       ],
       resolve: {
         alias: [
           { find: '@app/package.json', replacement: resolve(__dirname, 'package.json') },
+          ...localControlProtocolAliases,
           ...(!isProduction
             ? [{ find: '@dsz-examaware/rpc', replacement: resolve(__dirname, '../rpc/src') }]
             : [])
@@ -129,11 +173,24 @@ export default defineConfig(({ mode }) => {
                 { find: '@dsz-examaware/rpc', replacement: resolve(__dirname, '../rpc/src') }
               ]
             : []),
+          ...localControlProtocolAliases,
           { find: '@app/package.json', replacement: resolve(__dirname, 'package.json') },
           { find: '@renderer', replacement: resolve('src/renderer/src') },
           { find: '@', replacement: resolve('src/renderer/src') }
         ]
       },
+      ...(localControlProtocol
+        ? {
+            server: {
+              fs: {
+                allow: [
+                  resolve(__dirname, '../..'),
+                  resolve(localControlProtocol.packageRoot, '../..')
+                ]
+              }
+            }
+          }
+        : {}),
       assetsInclude: ['**/*.ttf', '**/*.woff', '**/*.woff2', '**/*.otf'],
       plugins: [
         vue({

@@ -1,0 +1,168 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}"
+  },
+  "problemMatcher": [],
+  "tasks": [
+    {
+      "label": "Desktop: Dev Stack",
+      "dependsOn": ["Libraries: Prebuild", "Desktop: Dev Processes"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop: Dev Processes",
+      "dependsOn": ["Libraries: Watch", "Desktop: Dev"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "dev"]
+    },
+    {
+      "label": "Desktop: Dev (Local Control Protocol)",
+      "type": "shell",
+      "command": "node",
+      "args": ["scripts/dev-local-protocol.mjs"],
+      "dependsOn": ["Libraries: Prebuild"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Desktop: Dev (Inspect)",
+      "type": "shell",
+      "command": "pnpm",
+      "args": [
+        "--filter",
+        "@dsz-examaware/desktop",
+        "run",
+        "dev",
+        "--",
+        "--inspect",
+        "5858",
+        "--remoteDebuggingPort",
+        "9222"
+      ],
+      "detail": "启动后使用“运行和调试”中的 Desktop: Electron Main / Renderer（或复合配置）附加调试。"
+    },
+    {
+      "label": "Desktop: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "build"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Desktop: Type Check",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["--filter", "@dsz-examaware/desktop", "run", "type-check"]
+    },
+    {
+      "label": "Core: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "core:build"]
+    },
+    {
+      "label": "Core: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "core:dev"]
+    },
+    {
+      "label": "RPC: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "rpc:build"]
+    },
+    {
+      "label": "RPC: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "rpc:dev"]
+    },
+    {
+      "label": "Player: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "player:build"]
+    },
+    {
+      "label": "Player: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "player:dev"]
+    },
+    {
+      "label": "Web: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "web:build"]
+    },
+    {
+      "label": "Web: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "web:dev"]
+    },
+    {
+      "label": "Libraries: Prebuild",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "dev:prebuild"]
+    },
+    {
+      "label": "Libraries: Watch",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "dev:watch"]
+    },
+    {
+      "label": "Libraries: Build All",
+      "dependsOn": ["Core: Build", "RPC: Build", "Player: Build", "Web: Build"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: Run",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "test"],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Test: Watch",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "test:watch"]
+    },
+    {
+      "label": "Lint: All",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "lint"]
+    },
+    {
+      "label": "Docs: Dev",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "docs:dev"]
+    },
+    {
+      "label": "Docs: Build",
+      "type": "shell",
+      "command": "pnpm",
+      "args": ["run", "docs:build"]
+    }
+  ]
+}
