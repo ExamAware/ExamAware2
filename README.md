@@ -23,9 +23,10 @@ pnpm web:dev
 
 ## HarmonyOS PC 构建
 
-桌面端支持标准 Electron 与 HarmonyOS PC 双目标，构建脚本、能力契约与 DevEco 工程要求见 [docs/ohos-development.md](docs/ohos-development.md)。常用命令：
+桌面端支持标准 Electron 与 HarmonyOS PC 双目标，构建脚本、能力契约与 DevEco 工程要求见 [docs/ohos-development.md](docs/ohos-development.md)。首次使用执行 `pnpm ohos:prepare` 即可：本地没有 vendor 归档时会自动下载约 354 MB 的预编译包到 git 忽略的缓存，之后复用已解压缓存，无需每个终端配置环境变量。常用命令：
 
 ```bash
+pnpm ohos:prepare
 pnpm ohos:build
 pnpm ohos:build:hap
 pnpm ohos:dev
@@ -42,7 +43,7 @@ pnpm ohos:dev
 Node 脚本启动时会自动读取仓库根目录 `.env.local`、`.env` 与 `platform/ohos/.env.local`（均被 git 忽略），且不会覆盖当前终端已有的环境变量。首次使用复制 `.env.example` 为 `.env.local` 并按需填写即可；多数情况下无需任何变量：
 
 - 本地控制协议默认使用兄弟仓库 `../ExamAware2-Projects/examaware-control/packages/control-protocol/src`。
-- OHOS vendor 归档放入 `platform/ohos/.vendor-cache/` 后由 `pnpm ohos:prepare` 自动解压并复用缓存。
+- OHOS vendor 归档由 `pnpm ohos:prepare` 自动下载到 `platform/ohos/.vendor-cache/` 并解压，之后复用缓存；也可手动放入该目录或按 `.env.example` 配置本地来源。
 - DevEco Studio 与 SDK 自动探测常见安装位置，必要时在 `.env.local` 设置 `DEVECO_STUDIO_HOME` 或 `DEVECO_SDK_HOME`。
 
 推荐目录布局（多仓库配置使用相对路径，假定三个仓库位于同一父目录）：

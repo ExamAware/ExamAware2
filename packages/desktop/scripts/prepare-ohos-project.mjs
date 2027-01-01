@@ -1,9 +1,11 @@
-import { createHash } from 'node:crypto'
-import { createReadStream, existsSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
 
@@ -21,6 +23,7 @@ const manifestPath = path.join(ohosRoot, 'vendor.json')
 const overlayRoot = path.join(ohosRoot, 'app', 'ohos_hap')
 const repoVendorCache = path.join(ohosRoot, '.vendor-cache')
 const defaultWorkspaceRoot = path.join(ohosRoot, '.workspace', 'ohos_hap')
+const osVendorCacheRoot = path.join(os.homedir(), '.cache', 'examaware', 'ohos')
 
 const requiredWorkspaceFiles = [
   'build-profile.json5',
@@ -59,18 +62,45 @@ function normalizeVendorDir(candidate) {
   return candidates.find(isOhosProjectDir) ?? null
 }
 
-function vendorCacheBases(env = process.env) {
-  const bases = []
+function resolveCacheLayout(env = process.env, { repoCache, osCache } = {}) {
+  const repo = repoCache ? path.resolve(repoCache) : repoVendorCache
+  const osCacheRoot = osCache ? path.resolve(osCache) : osVendorCacheRoot
   const envCache = env.EXAMAWARE_OHOS_VENDOR_CACHE?.trim()
-  if (envCache) bases.push(path.resolve(envCache))
-  bases.push(repoVendorCache)
-  bases.push(path.join(os.homedir(), '.cache', 'examaware', 'ohos'))
-  return [...new Set(bases)]
+  const lookupBases = []
+  if (envCache) lookupBases.push(path.resolve(envCache))
+  lookupBases.push(repo, osCacheRoot)
+  return {
+    repoCache: repo,
+    osCache: osCacheRoot,
+    lookupBases: [...new Set(lookupBases)],
+    extractionBase: envCache ? path.resolve(envCache) : repo
+  }
 }
 
-function extractionCacheBase(env = process.env) {
-  const envCache = env.EXAMAWARE_OHOS_VENDOR_CACHE?.trim()
-  return envCache ? path.resolve(envCache) : repoVendorCache
+export function isOhosVendorOffline(env = process.env) {
+  const value = env.OHOS_VENDOR_OFFLINE?.trim().toLowerCase()
+  return value === '1' || value === 'true'
+}
+
+function parseUrlList(value) {
+  if (!value) return []
+  return value
+    .split(/[\s,]+/)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+}
+
+export function resolveVendorDownloadUrls(manifest, env = process.env) {
+  const envUrls = [
+    ...parseUrlList(env.OHOS_VENDOR_URL),
+    ...parseUrlList(env.OHOS_VENDOR_URLS)
+  ]
+  const manifestUrls = [
+    ...(typeof manifest.downloadUrl === 'string' ? [manifest.downloadUrl] : []),
+    ...(Array.isArray(manifest.downloadUrls) ? manifest.downloadUrls : [])
+  ].filter((entry) => typeof entry === 'string')
+  const selected = envUrls.length > 0 ? envUrls : manifestUrls
+  return [...new Set(selected.map((entry) => entry.trim()).filter(Boolean))]
 }
 
 async function isPreparedWorkspace(dir) {
@@ -88,6 +118,231 @@ async function sha256File(file) {
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(file)) hash.update(chunk)
   return hash.digest('hex')
+}
+
+function formatMegabytes(bytes) {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function describeError(error) {
+  if (!(error instanceof Error)) return String(error)
+  const cause = error.cause instanceof Error ? ` (${error.cause.message})` : ''
+  return `${error.message}${cause}`
+}
+
+function createDownloadProgress(label) {
+  const stream = process.stderr
+  const isTty = Boolean(stream.isTTY)
+  let totalBytes = 0
+  let lastPercent = -1
+  let lastBytes = 0
+  let lastTime = Date.now()
+  let wrote = false
+
+  return {
+    setTotal(bytes) {
+      totalBytes = bytes
+    },
+    update(downloaded) {
+      if (totalBytes > 0) {
+        const percent = Math.min(100, Math.floor((downloaded / totalBytes) * 100))
+        if (isTty) {
+          if (percent === lastPercent) return
+          lastPercent = percent
+          wrote = true
+          stream.write(
+            `\r[prepare-ohos-project] downloading ${label}: ${percent}% ` +
+              `(${formatMegabytes(downloaded)} / ${formatMegabytes(totalBytes)})`
+          )
+        } else if (percent >= lastPercent + 10 || percent === 100) {
+          lastPercent = percent
+          wrote = true
+          stream.write(
+            `[prepare-ohos-project] downloading ${label}: ${percent}% ` +
+              `(${formatMegabytes(downloaded)} / ${formatMegabytes(totalBytes)})\n`
+          )
+        }
+        return
+      }
+      const now = Date.now()
+      if (now - lastTime >= 5000 || downloaded - lastBytes >= 25 * 1024 * 1024) {
+        lastTime = now
+        lastBytes = downloaded
+        wrote = true
+        stream.write(
+          `[prepare-ohos-project] downloading ${label}: ${formatMegabytes(downloaded)}\n`
+        )
+      }
+    },
+    finish() {
+      if (isTty && wrote) stream.write('\n')
+    },
+    abort() {
+      if (isTty && wrote) stream.write('\n')
+    }
+  }
+}
+
+async function downloadFile(url, tempFile, { sha256, label }) {
+  let response
+  try {
+    response = await fetch(url, {
+      redirect: 'follow',
+      headers: {
+        'user-agent': 'examaware-ohos-prepare',
+        'accept-encoding': 'identity'
+      }
+    })
+  } catch (error) {
+    throw new Error(`network error: ${describeError(error)}`)
+  }
+
+  if (!response.ok) {
+    try {
+      await response.body?.cancel()
+    } catch {}
+    throw new Error(`HTTP ${response.status} ${response.statusText}`.trim())
+  }
+  if (!response.body) throw new Error('empty response body')
+
+  const totalBytes = Number(response.headers.get('content-length')) || 0
+  const progress = createDownloadProgress(label)
+  progress.setTotal(totalBytes)
+  const hash = createHash('sha256')
+  let downloaded = 0
+
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body),
+      new Transform({
+        transform(chunk, _encoding, callback) {
+          hash.update(chunk)
+          downloaded += chunk.length
+          progress.update(downloaded)
+          callback(null, chunk)
+        }
+      }),
+      createWriteStream(tempFile, { flags: 'wx' })
+    )
+    progress.finish()
+  } catch (error) {
+    progress.abort()
+    throw new Error(`download failed: ${describeError(error)}`)
+  }
+
+  const actual = hash.digest('hex')
+  if (sha256 && actual !== sha256) {
+    throw new Error(`checksum mismatch: expected ${sha256}, actual ${actual}`)
+  }
+  return downloaded
+}
+
+async function moveFileIntoPlace(tempFile, destination) {
+  try {
+    await fs.rename(tempFile, destination)
+  } catch (error) {
+    if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error
+    await fs.rm(destination, { force: true })
+    await fs.rename(tempFile, destination)
+  }
+}
+
+function buildVendorFallbackInstructions(manifest, cacheLayout) {
+  const repoCachePath = path.join(cacheLayout.repoCache, manifest.archiveName)
+  const extractedCache = path.join(cacheLayout.extractionBase, manifest.version, 'ohos_hap')
+  const localEnvPath = path.join(workspaceRoot, '.env.local')
+  return (
+    'One-time setup (no per-terminal exports needed):\n' +
+    `  - Let pnpm ohos:prepare download the archive automatically (about 354 MB, cached locally); or\n` +
+    `  - Place ${manifest.archiveName} in ${repoCachePath} (git-ignored), then rerun pnpm ohos:prepare; or\n` +
+    `  - Copy .env.example to ${localEnvPath} (git-ignored) and set one override: ` +
+    `OHOS_VENDOR_ARCHIVE=/path/to/${manifest.archiveName}, ` +
+    `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap, ` +
+    `OHOS_VENDOR_URL=<archive-url> (or OHOS_VENDOR_URLS=<url1>,<url2>), or ` +
+    `EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir> (archive or extracted cache); or\n` +
+    `  - Use the OS cache ${cacheLayout.osCache}/ (archive or ${manifest.version}/ohos_hap); or\n` +
+    '  - Set OHOS_VENDOR_OFFLINE=1 with a local archive to skip network access.\n' +
+    `After the first pnpm ohos:prepare, the extracted cache at ${extractedCache} is reused automatically.\n` +
+    'See platform/ohos/README.md for the vendor setup workflow.'
+  )
+}
+
+function createVendorSourceError(manifest, cacheLayout, { offline = false, failures = [] } = {}) {
+  const lines = []
+  if (failures.length > 0) {
+    lines.push(`Failed to download HarmonyOS Electron ${manifest.version} vendor archive.`)
+    for (const failure of failures) {
+      lines.push(`  - ${failure.url}: ${failure.reason}`)
+    }
+    lines.push(
+      'Check network/proxy access and whether the release asset has been published, then rerun pnpm ohos:prepare.'
+    )
+  } else if (offline) {
+    lines.push(
+      `HarmonyOS Electron ${manifest.version} vendor source was not found and OHOS_VENDOR_OFFLINE=1 disables automatic download.`
+    )
+  } else {
+    lines.push(
+      `HarmonyOS Electron ${manifest.version} vendor source was not found and no download URL is configured in platform/ohos/vendor.json.`
+    )
+  }
+  lines.push(buildVendorFallbackInstructions(manifest, cacheLayout))
+  return new Error(lines.join('\n'))
+}
+
+export async function downloadVendorArchive(
+  manifest,
+  { cacheDir, env = process.env, urls = resolveVendorDownloadUrls(manifest, env), log = console.log } = {}
+) {
+  if (!cacheDir) throw new Error('downloadVendorArchive requires a cacheDir')
+  const candidates = [...new Set((urls || []).map((entry) => entry.trim()).filter(Boolean))]
+  if (candidates.length === 0) {
+    throw createVendorSourceError(manifest, resolveCacheLayout(env))
+  }
+
+  const destination = path.join(cacheDir, manifest.archiveName)
+  try {
+    await fs.mkdir(cacheDir, { recursive: true })
+  } catch (error) {
+    throw new Error(
+      `Unable to create HarmonyOS vendor cache directory ${cacheDir}: ${describeError(error)}\n` +
+        'Set EXAMAWARE_OHOS_VENDOR_CACHE to a writable directory in .env.local and rerun pnpm ohos:prepare.'
+    )
+  }
+
+  const failures = []
+  for (let index = 0; index < candidates.length; index += 1) {
+    const url = candidates[index]
+    if (index === 0) {
+      log(
+        `[prepare-ohos-project] vendor archive not found locally; downloading ${manifest.archiveName} from ${url}`
+      )
+    } else {
+      log(`[prepare-ohos-project] retrying vendor download from ${url}`)
+    }
+    const tempFile = path.join(
+      cacheDir,
+      `.${manifest.archiveName}.${process.pid}.${randomUUID()}.part`
+    )
+    try {
+      const size = await downloadFile(url, tempFile, {
+        sha256: manifest.sha256,
+        label: manifest.archiveName
+      })
+      await moveFileIntoPlace(tempFile, destination)
+      log(
+        `[prepare-ohos-project] downloaded ${manifest.archiveName} (${formatMegabytes(size)}) -> ${destination}`
+      )
+      return destination
+    } catch (error) {
+      await fs.rm(tempFile, { force: true }).catch(() => {})
+      const reason = describeError(error)
+      failures.push({ url, reason })
+      log(`[prepare-ohos-project] vendor download failed from ${url}: ${reason}`)
+    }
+  }
+
+  throw createVendorSourceError(manifest, resolveCacheLayout(env), { failures })
 }
 
 function normalizeArchiveEntry(entry) {
@@ -163,7 +418,8 @@ async function extractVendorArchive(manifest, archive, cacheBase, env) {
   return cachedVendor
 }
 
-async function resolveVendorSource(manifest, env) {
+export async function resolveVendorSource(manifest, env = process.env, cacheOptions = {}) {
+  const cacheLayout = resolveCacheLayout(env, cacheOptions)
   const explicitDir = env.OHOS_VENDOR_DIR?.trim()
   if (explicitDir) {
     const resolvedDir = normalizeVendorDir(path.resolve(explicitDir))
@@ -184,18 +440,18 @@ async function resolveVendorSource(manifest, env) {
     return {
       type: 'archive',
       archive,
-      cacheBase: extractionCacheBase(env)
+      cacheBase: cacheLayout.extractionBase
     }
   }
 
-  for (const cacheBase of vendorCacheBases(env)) {
+  for (const cacheBase of cacheLayout.lookupBases) {
     const cachedVendor = path.join(cacheBase, manifest.version, 'ohos_hap')
     if (await isPreparedWorkspace(cachedVendor)) {
       return { type: 'dir', dir: cachedVendor }
     }
   }
 
-  for (const cacheBase of vendorCacheBases(env)) {
+  for (const cacheBase of cacheLayout.lookupBases) {
     const archiveCandidates = [
       path.join(cacheBase, manifest.archiveName),
       path.join(cacheBase, manifest.version, manifest.archiveName)
@@ -207,22 +463,21 @@ async function resolveVendorSource(manifest, env) {
     }
   }
 
-  const repoCachePath = path.join(repoVendorCache, manifest.archiveName)
-  const repoCacheDir = path.join(repoVendorCache, manifest.version, 'ohos_hap')
-  const osCacheRoot = path.join(os.homedir(), '.cache', 'examaware', 'ohos')
-  const localEnvPath = path.join(workspaceRoot, '.env.local')
-  throw new Error(
-    `HarmonyOS Electron ${manifest.version} vendor source was not found.\n` +
-      'One-time setup (no per-terminal exports needed):\n' +
-      `  - Place ${manifest.archiveName} in ${repoCachePath} (git-ignored), then rerun pnpm ohos:prepare; or\n` +
-      `  - Copy .env.example to ${localEnvPath} (git-ignored) and set one override: ` +
-      `OHOS_VENDOR_ARCHIVE=/path/to/${manifest.archiveName}, ` +
-      `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap, or ` +
-      `EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir> (archive or extracted cache); or\n` +
-      `  - Use the OS cache ${osCacheRoot}/ (archive or ${manifest.version}/ohos_hap).\n` +
-      `After the first pnpm ohos:prepare, the extracted cache at ${repoCacheDir} is reused automatically.\n` +
-      'See platform/ohos/README.md for the local vendor cache workflow.'
-  )
+  if (isOhosVendorOffline(env)) {
+    throw createVendorSourceError(manifest, cacheLayout, { offline: true })
+  }
+
+  const urls = resolveVendorDownloadUrls(manifest, env)
+  if (urls.length === 0) {
+    throw createVendorSourceError(manifest, cacheLayout)
+  }
+
+  const archive = await downloadVendorArchive(manifest, {
+    cacheDir: cacheLayout.extractionBase,
+    env,
+    urls
+  })
+  return { type: 'archive', archive, cacheBase: cacheLayout.extractionBase }
 }
 
 async function validateWorkspace(target) {
@@ -296,7 +551,9 @@ Options:
   -h, --help           Show this help
 
 Vendor is resolved from .env.local overrides, the repo-local .vendor-cache
-(archive or extracted cache), or the OS user cache.
+(archive or extracted cache), or the OS user cache. If no local copy exists,
+the archive is downloaded automatically to the vendor cache unless
+OHOS_VENDOR_OFFLINE=1 is set.
 `
 
 function parseCliArgs(argv) {
