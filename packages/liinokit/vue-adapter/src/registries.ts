@@ -17,7 +17,6 @@ export interface RegisteredSettingsPage {
   label: string;
   icon?: string;
   order: number;
-  path: string;
   component: Component | SettingsComponentLoader;
 }
 
@@ -38,8 +37,7 @@ export class SettingsRegistry {
     const entry: RegisteredSettingsPage = {
       ...page,
       label: page.label ?? page.title,
-      order: page.order ?? 100,
-      path: `/settings/${page.id}`
+      order: page.order ?? 100
     };
     if (isLoader(entry.component)) entry.component = markRaw(entry.component);
     this.pages.set(page.id, entry);
