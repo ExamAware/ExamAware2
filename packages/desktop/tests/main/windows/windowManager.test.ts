@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => {
     },
     isDestroyed: vi.fn(() => false),
     isVisible: vi.fn(() => true),
+    isFocused: vi.fn(() => false),
+    show: vi.fn(),
+    focus: vi.fn(),
     loadFile: vi.fn(),
     loadURL: vi.fn(),
     on: vi.fn(),
@@ -24,7 +27,12 @@ const mocks = vi.hoisted(() => {
     ipcMain: { on: vi.fn(), off: vi.fn() },
     nativeTheme: { shouldUseDarkColors: false, on: vi.fn() },
     shell: { openExternal: vi.fn() },
-    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    platform: {
+      capabilities: {
+        target: 'electron' as 'electron' | 'openharmony'
+      }
+    }
   }
 })
 
@@ -35,6 +43,9 @@ vi.mock('electron', () => ({
   shell: mocks.shell
 }))
 vi.mock('@electron-toolkit/utils', () => ({ is: { dev: false } }))
+vi.mock('../../../src/main/platform', () => ({
+  platform: mocks.platform
+}))
 vi.mock('../../../src/main/config/configStore', () => ({
   getConfig: vi.fn(),
   onConfigChanged: vi.fn()
@@ -47,11 +58,59 @@ describe('WindowManager release security', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    mocks.platform.capabilities.target = 'electron'
+    mocks.win.isDestroyed.mockReturnValue(false)
+    mocks.win.isVisible.mockReturnValue(true)
+    mocks.win.isFocused.mockReturnValue(false)
   })
 
   afterEach(() => {
     vi.clearAllTimers()
     vi.useRealTimers()
+  })
+
+  it('focuses a newly shown window on OpenHarmony', () => {
+    mocks.platform.capabilities.target = 'openharmony'
+    const manager = new WindowManager()
+    mocks.win.isVisible.mockReturnValueOnce(false)
+
+    manager.open(() => ({
+      id: 'main',
+      route: 'mainpage',
+      options: {}
+    }))
+
+    const onReadyToShow = mocks.win.once.mock.calls.find(
+      ([eventName]) => eventName === 'ready-to-show'
+    )?.[1]
+    expect(onReadyToShow).toBeTypeOf('function')
+    onReadyToShow?.()
+
+    expect(mocks.win.show).toHaveBeenCalledOnce()
+    expect(mocks.win.focus).toHaveBeenCalledOnce()
+    expect(mocks.win.show.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.win.focus.mock.invocationCallOrder[0]
+    )
+  })
+
+  it('does not add an explicit focus call on Electron', () => {
+    const manager = new WindowManager()
+    mocks.win.isVisible.mockReturnValueOnce(false)
+
+    manager.open(() => ({
+      id: 'main',
+      route: 'mainpage',
+      options: {}
+    }))
+
+    const onReadyToShow = mocks.win.once.mock.calls.find(
+      ([eventName]) => eventName === 'ready-to-show'
+    )?.[1]
+    expect(onReadyToShow).toBeTypeOf('function')
+    onReadyToShow?.()
+
+    expect(mocks.win.show).toHaveBeenCalledOnce()
+    expect(mocks.win.focus).not.toHaveBeenCalled()
   })
 
   it('disables DevTools after merging untrusted window options', () => {

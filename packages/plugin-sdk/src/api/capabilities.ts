@@ -11,6 +11,7 @@ export interface PlatformCapabilities {
   supportsSingleInstanceLock: boolean;
   supportsProtocolRegistration: boolean;
   supportsHardwareAcceleration: boolean;
+  supportsBackdropFilter: boolean;
   supportsAutoStart: boolean;
   supportsApplicationModelId: boolean;
   supportsActivateEvent: boolean;
@@ -30,6 +31,7 @@ export const platformCapabilityNames = [
   'supportsSingleInstanceLock',
   'supportsProtocolRegistration',
   'supportsHardwareAcceleration',
+  'supportsBackdropFilter',
   'supportsAutoStart',
   'supportsApplicationModelId',
   'supportsActivateEvent',

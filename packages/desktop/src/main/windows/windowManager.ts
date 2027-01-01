@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
 import type { MainContext } from '../runtime/mainContext'
 import * as path from 'path'
 import { isDevelopmentRuntime } from '../runtime/devMode'
+import { platform } from '../platform'
 import { appLogger } from '../logging/logger'
 import { getConfig, onConfigChanged } from '../config/configStore'
 import { ipcChannels } from '../../shared/ipc/channels'
@@ -129,6 +130,16 @@ export class WindowManager {
       try {
         if (!win.isDestroyed() && !win.isVisible()) {
           win.show()
+          // OHOS can display a newly created window without activating it, which
+          // leaves the renderer unresponsive to input until the tray-revive path
+          // calls focus(). Match that activation path only on OHOS.
+          if (platform.capabilities.target === 'openharmony') {
+            try {
+              win.focus()
+            } catch (error) {
+              appLogger.warn('[windowManager] failed to focus window', error as Error)
+            }
+          }
           appLogger.info('[windowManager] window shown', {
             id,
             route,

@@ -11,6 +11,7 @@ export interface PlatformCapabilities {
   supportsSingleInstanceLock: boolean
   supportsProtocolRegistration: boolean
   supportsHardwareAcceleration: boolean
+  supportsBackdropFilter: boolean
   supportsAutoStart: boolean
   supportsApplicationModelId: boolean
   supportsActivateEvent: boolean
@@ -63,6 +64,7 @@ function createElectronCapabilities(platform: string | undefined): PlatformCapab
     supportsSingleInstanceLock: true,
     supportsProtocolRegistration: true,
     supportsHardwareAcceleration: true,
+    supportsBackdropFilter: true,
     supportsAutoStart: true,
     supportsApplicationModelId: true,
     supportsActivateEvent: true,
@@ -82,6 +84,7 @@ const openharmonyCapabilities: PlatformCapabilities = {
   supportsSingleInstanceLock: false,
   supportsProtocolRegistration: false,
   supportsHardwareAcceleration: false,
+  supportsBackdropFilter: false,
   supportsAutoStart: true,
   supportsApplicationModelId: false,
   supportsActivateEvent: false,

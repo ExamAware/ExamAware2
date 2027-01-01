@@ -2,7 +2,7 @@
   <div class="home-buttons-grid">
     <div
       class="pagination-container"
-      :class="{ 'pagination-container--blur': supportsBackdropBlur }"
+      :class="{ 'pagination-container--blur': supportsBackdropFilter }"
     >
       <div
         class="buttons-page"
@@ -77,7 +77,7 @@ import { useHomeButtons } from '@renderer/composables/useHomeButtons'
 import { desktopPlatform } from '@renderer/runtime/platform'
 
 const registry = useHomeButtons()
-const supportsBackdropBlur = desktopPlatform.capabilities.supportsHardwareAcceleration
+const supportsBackdropFilter = desktopPlatform.capabilities.supportsBackdropFilter
 const { list } = useHomeButtonsList(registry)
 const currentPage = ref(0)
 
