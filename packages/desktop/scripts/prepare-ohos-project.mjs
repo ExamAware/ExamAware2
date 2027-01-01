@@ -66,9 +66,9 @@ function resolveCacheLayout(env = process.env, { repoCache, osCache } = {}) {
   const repo = repoCache ? path.resolve(repoCache) : repoVendorCache
   const osCacheRoot = osCache ? path.resolve(osCache) : osVendorCacheRoot
   const envCache = env.EXAMAWARE_OHOS_VENDOR_CACHE?.trim()
-  const lookupBases = []
-  if (envCache) lookupBases.push(path.resolve(envCache))
-  lookupBases.push(repo, osCacheRoot)
+  const lookupBases = envCache
+    ? [path.resolve(envCache), osCacheRoot]
+    : [repo, osCacheRoot]
   return {
     repoCache: repo,
     osCache: osCacheRoot,

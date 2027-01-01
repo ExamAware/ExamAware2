@@ -229,6 +229,23 @@ describe('OHOS vendor automatic download', () => {
     expect(requests).toBe(0)
   })
 
+  it('uses EXAMAWARE_OHOS_VENDOR_CACHE instead of the default repository cache', async () => {
+    const repoCache = createTempDir()
+    writePreparedVendor(join(repoCache, '37.3.0-test', 'ohos_hap'))
+    const manifest: Manifest = { version: '37.3.0-test', archiveName: 'vendor-test.zip' }
+
+    await expect(
+      resolveVendorSource(
+        manifest,
+        {
+          EXAMAWARE_OHOS_VENDOR_CACHE: createTempDir(),
+          OHOS_VENDOR_OFFLINE: '1'
+        },
+        { repoCache, osCache: createTempDir() }
+      )
+    ).rejects.toThrow(/OHOS_VENDOR_OFFLINE=1/)
+  })
+
   it('skips network access when OHOS_VENDOR_OFFLINE=1', async () => {
     let requests = 0
     const baseUrl = await startServer((_request, response) => {
