@@ -24,5 +24,24 @@ docs/superpowers
 copyright/
 .idea/material_theme_project_new.xml
 .idea/vcs.xml
-.idea/vcs.xml
-.idea/vcs.xml
+
+# HarmonyOS vendor cache, generated workspace, and DevEco build outputs
+/platform/ohos/.vendor-cache/
+/platform/ohos/.workspace/
+platform/ohos/**/node_modules/
+platform/ohos/**/oh_modules/
+platform/ohos/**/build/
+platform/ohos/**/.hvigor/
+platform/ohos/**/.cxx/
+platform/ohos/**/.preview/
+platform/ohos/**/.test/
+platform/ohos/**/lib.unstripped/
+platform/ohos/**/local.properties
+platform/ohos/**/oh-package-lock.json5
+platform/ohos/**/BuildProfile.ets
+platform/ohos/**/hvigorw
+platform/ohos/**/.idea/
+platform/ohos/**/src/main/resources/rawfile/
+platform/ohos/**/src/main/resources/resfile/
+/harmony/
+/.hvigor/

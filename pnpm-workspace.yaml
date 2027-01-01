@@ -5,15 +5,11 @@ packages:
   - packages/web
   - packages/plugin-sdk
   - packages/plugin-template
-  - packages/plugin-baozhong-exam-clock
-  - packages/ringtone-factory
   - packages/rpc
-  - packages/control-server
-  - packages/control-protocol
-  - packages/control-console
   - packages/desktop/plugins/*
 
 onlyBuiltDependencies:
+  - core-js
   - electron
   - esbuild
   - vue-demi

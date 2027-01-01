@@ -20,12 +20,6 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@dsz-examaware/player-core": [
-        "./packages/player-core/src"
-      ],
-      "@dsz-examaware/player-core/*": [
-        "./packages/player-core/src/*"
-      ],
       "@dsz-examaware/rpc": [
         "./packages/rpc/src"
       ],
@@ -49,15 +43,6 @@
     },
     {
       "path": "./packages/plugin-sdk"
-    },
-    {
-      "path": "./packages/control-server"
-    },
-    {
-      "path": "./packages/control-protocol"
-    },
-    {
-      "path": "./packages/control-console"
     }
   ],
   "include": [

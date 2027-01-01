@@ -24,15 +24,11 @@
     "player:dev": "pnpm --filter @dsz-examaware/player dev",
     "web:build": "pnpm --filter @dsz-examaware/web build",
     "web:dev": "pnpm --filter @dsz-examaware/web dev",
-    "control:protocol:build": "pnpm --filter @dsz-examaware/control-protocol build",
-    "control:console:build": "pnpm --filter @dsz-examaware/control-console build",
-    "control:console:dev": "pnpm --filter @dsz-examaware/control-console dev",
-    "control:build": "pnpm core:build && pnpm player:build && pnpm control:protocol:build && pnpm --filter @dsz-examaware/control-server build && pnpm control:console:build",
-    "control:dev": "pnpm core:build && pnpm control:protocol:build && pnpm --filter @dsz-examaware/control-server dev",
-    "control:db:up": "docker compose up -d --wait control-postgres",
-    "control:db:down": "docker compose down",
-    "control:db:migrate": "pnpm --filter @dsz-examaware/control-server db:migrate",
-    "control:bootstrap-admin": "pnpm --filter @dsz-examaware/control-server auth:bootstrap-admin",
+    "ohos:prepare": "pnpm --filter @dsz-examaware/desktop run prepare:ohos",
+    "ohos:sync": "pnpm --filter @dsz-examaware/desktop sync:hmos",
+    "ohos:build": "pnpm --filter @dsz-examaware/desktop build:hmos",
+    "ohos:build:hap": "pnpm --filter @dsz-examaware/desktop build:hmos:hap",
+    "ohos:dev": "node ./packages/desktop/scripts/ohos-dev.mjs",
     "desktop:build:win": "pnpm --filter @dsz-examaware/desktop build:win",
     "desktop:build:mac": "pnpm --filter @dsz-examaware/desktop build:mac",
     "desktop:build:linux": "pnpm --filter @dsz-examaware/desktop build:linux",
@@ -76,13 +72,5 @@
     "*.{js,jsx,ts,tsx,vue,json,yaml,yml,md,css,scss,less,html,mcconfig}": "prettier --write"
   },
   "author": "hello8693 <hello8693@hello8693.xyz>",
-  "license": "GPL-3.0-only",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "core-js",
-      "electron",
-      "esbuild",
-      "vue-demi"
-    ]
-  }
+  "license": "GPL-3.0-only"
 }

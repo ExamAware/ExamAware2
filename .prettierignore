@@ -1,7 +1,7 @@
 out
 dist
 pnpm-lock.yaml
-LICENSE.md
+LICENSE
 tsconfig.json
 tsconfig.*.json
 packages/desktop/src/renderer/components.d.ts
