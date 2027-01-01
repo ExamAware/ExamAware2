@@ -34,15 +34,17 @@ the source of truth.
 | `sha256`       | SHA-256 of the release zip (checked before extraction)    |
 
 There is no public download API for this runtime drop. Supply the release archive once on each
-machine using any of these portable sources:
+machine; no per-terminal environment exports are needed because the Node scripts load the repo-root
+`.env.local` automatically (copy `.env.example`; git-ignored). Supported portable sources:
 
-1. **Repo-local cache (recommended):** copy `v37.3.0-20261113.1-release.zip` to
+1. **Repo-local cache (recommended, no variables):** copy `v37.3.0-20261113.1-release.zip` to
    `platform/ohos/.vendor-cache/v37.3.0-20261113.1-release.zip` (git-ignored).
-2. **Explicit archive:** set `OHOS_VENDOR_ARCHIVE=/path/to/v37.3.0-20261113.1-release.zip`.
+2. **Repo `.env.local` override:** copy `.env.example` to `.env.local` and set
+   `OHOS_VENDOR_ARCHIVE=/path/to/v37.3.0-20261113.1-release.zip` once.
 3. **Explicit extracted vendor:** set `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap`
-   (or its `libelectron/` parent).
-4. **Custom cache directory:** set `EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir>` and place the archive
-   at `<cache-dir>/v37.3.0-20261113.1-release.zip` or extracted files at
+   (or its `libelectron/` parent) in `.env.local`.
+4. **Custom cache directory:** set `EXAMAWARE_OHOS_VENDOR_CACHE=/path/to/cache-dir` in `.env.local`
+   and place the archive at `<cache-dir>/v37.3.0-20261113.1-release.zip` or extracted files at
    `<cache-dir>/37.3.0-20261113.1/ohos_hap`.
 5. **OS user cache:** place the archive or extracted files under the user's
    `.cache/examaware/ohos/` cache directory (`<home>/.cache/examaware/ohos/`).
@@ -50,17 +52,24 @@ machine using any of these portable sources:
 `pnpm ohos:prepare` extracts `libelectron_138.tar.gz` from the zip using Node libraries (`adm-zip`
 plus `tar`, no shell tools), verifies the SHA-256, stores the extracted `ohos_hap` under
 `<cache>/37.3.0-20261113.1/ohos_hap`, then copies vendor + overlay into the generated workspace at
-`platform/ohos/.workspace/ohos_hap`. Vendor `docs/` and `lib.unstripped/` debug symbols are excluded
-from the cache and workspace. The vendor runtime payload under `web_engine/src/main/resources/resfile/`
-is kept only inside the generated workspace (git-ignored); `resfile/resources/app/` is reset to an
-empty placeholder and later filled by the desktop resource sync.
+`platform/ohos/.workspace/ohos_hap`. An archive placed in the repo-local cache is extracted once to
+`platform/ohos/.vendor-cache/37.3.0-20261113.1/ohos_hap` and reused on later runs, so
+`pnpm ohos:prepare`, `pnpm ohos:sync`, `pnpm ohos:build`, and `pnpm ohos:build:hap` work with no
+environment variables. Vendor `docs/` and `lib.unstripped/` debug symbols are excluded from the cache
+and workspace. The vendor runtime payload under `web_engine/src/main/resources/resfile/` is kept only
+inside the generated workspace (git-ignored); `resfile/resources/app/` is reset to an empty
+placeholder and later filled by the desktop resource sync.
+
+Temporary overrides: `node packages/desktop/scripts/prepare-ohos-project.mjs --archive <path>`,
+`--vendor-dir <path>`, or `--force`.
 
 ### Updating the vendor drop
 
 1. Obtain the new Electron OHOS release archive and note its archive name, inner tar name, vendor
    path, and SHA-256.
 2. Update `vendor.json` accordingly.
-3. Replace the archive in the local vendor cache (or point `OHOS_VENDOR_ARCHIVE` at the new drop).
+3. Replace the archive in the local vendor cache, or point `OHOS_VENDOR_ARCHIVE` / `OHOS_VENDOR_DIR`
+   at the new drop in `.env.local` or with `--archive` / `--vendor-dir`.
 4. Re-run `pnpm ohos:prepare` and compare generated vendor files with `app/ohos_hap/**`; update the
    overlay only for app-specific overrides (bundle identity, icons/strings, URL scheme, shortcuts,
    permissions).
@@ -95,7 +104,7 @@ an override under `app/ohos_hap/**` only when the app truly needs a vendor file 
 - `hvigorw` (or `hvigorw.bat` on Windows) from DevEco Studio
 - No Git LFS is required; no vendor binaries are tracked by git.
 
-Optional environment variables:
+Optional environment variables (set them once in repo-root `.env.local`, or override temporarily):
 
 | Variable                      | Purpose                                                                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -140,7 +149,8 @@ Behavior:
 
 - `pnpm ohos:prepare` always refreshes the default generated workspace from vendor + overlay. If
   `OHOS_HAP_PATH` points to an existing prepared workspace, it is reused unless `--force` is passed
-  to `node packages/desktop/scripts/prepare-ohos-project.mjs`.
+  to `node packages/desktop/scripts/prepare-ohos-project.mjs`. `--archive <path>` and
+  `--vendor-dir <path>` override the vendor source for a single run.
 - `pnpm ohos:sync` runs `prepare:ohos` first, then copies the unpacked desktop app from
   `packages/desktop/out/hmos` into
   `<workspace>/web_engine/src/main/resources/resfile/resources/app`.

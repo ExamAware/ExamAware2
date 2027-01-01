@@ -23,22 +23,24 @@ platform/ohos/
 
 ## 获取和更新 vendor
 
-上游 Electron OHOS 归档没有公开下载 API。首次使用需在每台机器提供一次本地归档，支持以下可移植来源（不需要硬编码路径）：
+上游 Electron OHOS 归档没有公开下载 API。首次使用只需在每台机器配置一次，无需在每个终端导出环境变量：脚本会自动读取仓库根目录 `.env.local`（复制 `.env.example` 后按需填写，git 忽略），也可以直接把归档放入仓库本地缓存。支持以下可移植来源（不需要硬编码路径）：
 
-1. 仓库本地缓存：将 `v37.3.0-20261113.1-release.zip` 放到 `platform/ohos/.vendor-cache/v37.3.0-20261113.1-release.zip`（git 忽略）。
-2. 环境变量 `OHOS_VENDOR_ARCHIVE=/path/to/v37.3.0-20261113.1-release.zip`。
-3. 环境变量 `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap`（或其 `libelectron/` 父目录）。
-4. 环境变量 `EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir>`，并在 `<cache-dir>/` 放置归档，或预放置解压结果 `<cache-dir>/37.3.0-20261113.1/ohos_hap`。
+1. 仓库本地缓存（推荐，零变量）：将 `v37.3.0-20261113.1-release.zip` 放到 `platform/ohos/.vendor-cache/v37.3.0-20261113.1-release.zip`（git 忽略）。
+2. 在 `.env.local` 设置 `OHOS_VENDOR_ARCHIVE=/path/to/v37.3.0-20261113.1-release.zip`（也可临时在终端传入）。
+3. 在 `.env.local` 设置 `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap`（或其 `libelectron/` 父目录）。
+4. 在 `.env.local` 设置 `EXAMAWARE_OHOS_VENDOR_CACHE=/path/to/cache-dir`，并在该目录放置归档，或预放置解压结果 `<cache-dir>/37.3.0-20261113.1/ohos_hap`。
 5. 用户目录下的 OS 缓存：`<home>/.cache/examaware/ohos/`（归档或解压缓存）。
 
-`pnpm ohos:prepare` 使用 Node 库（`adm-zip` 与 `tar`，不依赖 `unzip`/`tar`/`cp` 等 shell 命令）解压归档、校验 `vendor.json` 中的 SHA-256，并按 `vendor.json` 的 `version` 缓存到 `<cache>/37.3.0-20261113.1/ohos_hap`。随后将 vendor 与 `platform/ohos/app/ohos_hap` 合并复制到 `platform/ohos/.workspace/ohos_hap`。解压时排除 vendor `docs/` 与 `lib.unstripped/`。
+`pnpm ohos:prepare` 使用 Node 库（`adm-zip` 与 `tar`，不依赖 `unzip`/`tar`/`cp` 等 shell 命令）解压归档、校验 `vendor.json` 中的 SHA-256，并按 `vendor.json` 的 `version` 缓存到 `<cache>/37.3.0-20261113.1/ohos_hap`。随后将 vendor 与 `platform/ohos/app/ohos_hap` 合并复制到 `platform/ohos/.workspace/ohos_hap`。解压时排除 vendor `docs/` 与 `lib.unstripped/`。首次解压后缓存会自动复用，后续 `pnpm ohos:prepare`、`ohos:sync`、`ohos:build`、`ohos:build:hap` 无需任何环境变量。
 
 更新 vendor 时：
 
 1. 获取新的 Electron OHOS 归档，更新 `platform/ohos/vendor.json`（version、archiveName、innerArchive、vendorPath、sha256）。
-2. 替换本地缓存归档，或通过 `OHOS_VENDOR_ARCHIVE` / `OHOS_VENDOR_DIR` 指向新版本。
+2. 替换本地缓存归档（`platform/ohos/.vendor-cache/`），或在 `.env.local` 更新 `OHOS_VENDOR_ARCHIVE` / `OHOS_VENDOR_DIR` 指向新版本。
 3. 执行 `pnpm ohos:prepare`，比较新 vendor 与 `app/ohos_hap/**`，只调整确实需要的应用覆盖文件。
 4. 只提交 `vendor.json`、`app/ohos_hap/**`、文档与脚本；不要提交 vendor 文件或二进制。
+
+临时覆盖可运行 `node packages/desktop/scripts/prepare-ohos-project.mjs --archive <path>`、`--vendor-dir <path>` 或 `--force`。
 
 ## 架构
 
@@ -68,7 +70,7 @@ platform/ohos/
 - 本地 Electron OHOS 37.3.0 归档文件（通过上述任一来源提供）
 - 无需 Git LFS；仓库不跟踪 `.so` 文件
 
-可选环境变量：
+可选环境变量（写入仓库根目录 `.env.local` 即可，无需每个终端导出）：
 
 | 变量                          | 说明                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------- |
@@ -111,7 +113,7 @@ pnpm ohos:dev
 
 说明：
 
-- `pnpm ohos:prepare` 对应 `packages/desktop/scripts/prepare-ohos-project.mjs`：定位 vendor（环境变量/仓库 `.vendor-cache`/OS 缓存），解压到缓存并复制 vendor + 覆盖层到 `platform/ohos/.workspace/ohos_hap`；若 `OHOS_HAP_PATH` 指向已存在工作区则直接复用（`--force` 可强制重建）。
+- `pnpm ohos:prepare` 对应 `packages/desktop/scripts/prepare-ohos-project.mjs`：定位 vendor（`.env.local` 覆盖、仓库 `.vendor-cache` 归档/解压缓存或 OS 缓存），解压到缓存并复制 vendor + 覆盖层到 `platform/ohos/.workspace/ohos_hap`；若 `OHOS_HAP_PATH` 指向已存在工作区则直接复用。支持 `--archive <path>`、`--vendor-dir <path>` 与 `--force`。
 - `pnpm ohos:sync` 先执行 `prepare:ohos`，再将桌面解包应用同步到 `<workspace>/web_engine/src/main/resources/resfile/resources/app`。
 - `pnpm ohos:build` 依次执行 `electron-vite build`、`prepare:package`、`prepare:ohos`、`electron-builder --dir --config.asar=false --config.directories.output=out/hmos` 与资源同步。
 - `pnpm ohos:build:hap` 在 `build:hmos` 之后运行 `scripts/build-hmos-hap.mjs`，在生成工作区调用 DevEco `hvigorw`（Windows 为 `hvigorw.bat`）执行 `assembleHap`，并将未签名 HAP 重命名到 `<workspace>/electron/build/default/outputs/default/examaware-harmonyos-pc-unsigned.hap`。

@@ -3,6 +3,9 @@ import { spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadLocalEnv } from './load-local-env.mjs';
+
+loadLocalEnv();
 
 const ENV_KEY = 'EXAMAWARE_CONTROL_PROTOCOL_SRC';
 const scriptDir = dirname(fileURLToPath(import.meta.url));

@@ -5,6 +5,9 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
+
+loadLocalEnv()
 
 const require = createRequire(import.meta.url)
 const AdmZip = require('adm-zip')
@@ -205,19 +208,19 @@ async function resolveVendorSource(manifest, env) {
   }
 
   const repoCachePath = path.join(repoVendorCache, manifest.archiveName)
-  const osCachePath = path.join(
-    os.homedir(),
-    '.cache',
-    'examaware',
-    'ohos',
-    manifest.version
-  )
+  const repoCacheDir = path.join(repoVendorCache, manifest.version, 'ohos_hap')
+  const osCacheRoot = path.join(os.homedir(), '.cache', 'examaware', 'ohos')
+  const localEnvPath = path.join(workspaceRoot, '.env.local')
   throw new Error(
     `HarmonyOS Electron ${manifest.version} vendor source was not found.\n` +
-      `Place ${manifest.archiveName} in ${repoCachePath} (git-ignored),\n` +
-      `or in an OS cache: ${osCachePath}/ or ${path.join(os.homedir(), '.cache', 'examaware', 'ohos')}/.\n` +
-      `You can also set OHOS_VENDOR_ARCHIVE=/path/to/${manifest.archiveName}, ` +
-      `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap, or EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir>.\n` +
+      'One-time setup (no per-terminal exports needed):\n' +
+      `  - Place ${manifest.archiveName} in ${repoCachePath} (git-ignored), then rerun pnpm ohos:prepare; or\n` +
+      `  - Copy .env.example to ${localEnvPath} (git-ignored) and set one override: ` +
+      `OHOS_VENDOR_ARCHIVE=/path/to/${manifest.archiveName}, ` +
+      `OHOS_VENDOR_DIR=/path/to/extracted/libelectron/ohos_hap, or ` +
+      `EXAMAWARE_OHOS_VENDOR_CACHE=<cache-dir> (archive or extracted cache); or\n` +
+      `  - Use the OS cache ${osCacheRoot}/ (archive or ${manifest.version}/ohos_hap).\n` +
+      `After the first pnpm ohos:prepare, the extracted cache at ${repoCacheDir} is reused automatically.\n` +
       'See platform/ohos/README.md for the local vendor cache workflow.'
   )
 }
@@ -283,12 +286,68 @@ export async function ensureOhosWorkspace({ env = process.env } = {}) {
   return prepareOhosWorkspace({ env })
 }
 
+const USAGE = `Usage:
+  node packages/desktop/scripts/prepare-ohos-project.mjs [options]
+
+Options:
+  --force              Rebuild the generated workspace even if it already exists
+  --archive <path>     Use this vendor archive (same as OHOS_VENDOR_ARCHIVE)
+  --vendor-dir <path>  Use this extracted ohos_hap directory (same as OHOS_VENDOR_DIR)
+  -h, --help           Show this help
+
+Vendor is resolved from .env.local overrides, the repo-local .vendor-cache
+(archive or extracted cache), or the OS user cache.
+`
+
+function parseCliArgs(argv) {
+  const options = { force: false, help: false, env: { ...process.env } }
+  let archiveFlag = null
+  let vendorDirFlag = null
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--force') {
+      options.force = true
+    } else if (arg === '--help' || arg === '-h') {
+      options.help = true
+    } else if (arg === '--archive' || arg === '--vendor-dir') {
+      const value = argv[index + 1]
+      if (!value || value.startsWith('--')) {
+        throw new Error(`${arg} requires a path argument`)
+      }
+      index += 1
+      if (arg === '--archive') archiveFlag = value
+      else vendorDirFlag = value
+    } else if (arg.startsWith('--archive=')) {
+      archiveFlag = arg.slice('--archive='.length)
+      if (!archiveFlag) throw new Error('--archive requires a path argument')
+    } else if (arg.startsWith('--vendor-dir=')) {
+      vendorDirFlag = arg.slice('--vendor-dir='.length)
+      if (!vendorDirFlag) throw new Error('--vendor-dir requires a path argument')
+    } else {
+      throw new Error(`Unknown argument: ${arg}`)
+    }
+  }
+
+  if (archiveFlag && vendorDirFlag) {
+    throw new Error('Use only one of --archive or --vendor-dir')
+  }
+  if (archiveFlag) options.env.OHOS_VENDOR_ARCHIVE = path.resolve(archiveFlag)
+  if (vendorDirFlag) options.env.OHOS_VENDOR_DIR = path.resolve(vendorDirFlag)
+  return options
+}
+
 const isMain =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 
 if (isMain) {
   try {
-    await prepareOhosWorkspace({ force: process.argv.includes('--force') })
+    const { force, env, help } = parseCliArgs(process.argv.slice(2))
+    if (help) {
+      process.stdout.write(USAGE)
+    } else {
+      await prepareOhosWorkspace({ force, env })
+    }
   } catch (error) {
     console.error(`[prepare-ohos-project] ${error instanceof Error ? error.message : error}`)
     process.exitCode = 1

@@ -6,7 +6,11 @@ coverage/
 *.tsbuildinfo
 *.log*
 .DS_Store
+# Local environment overrides (.env.example is the committed template)
 .env
+.env.local
+.env.*.local
+platform/ohos/.env.local
 .env.*
 !.env.example
 !.env.*.example

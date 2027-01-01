@@ -3,7 +3,10 @@ import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
 import { ensureOhosWorkspace } from './prepare-ohos-project.mjs'
+
+loadLocalEnv()
 
 function findStudioHome() {
   const explicit = process.env.DEVECO_STUDIO_HOME?.trim()

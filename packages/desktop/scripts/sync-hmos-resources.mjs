@@ -1,7 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { loadLocalEnv } from '../../../scripts/load-local-env.mjs'
 import { ensureOhosWorkspace } from './prepare-ohos-project.mjs'
+
+loadLocalEnv()
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const desktopRoot = path.resolve(scriptDir, '..')

@@ -37,6 +37,14 @@ pnpm ohos:dev
 
 （本部分由 DeepSeek 生成，可适度参考并灵活规划）
 
+### 本地环境变量（一次配置，无需每个终端导出）
+
+Node 脚本启动时会自动读取仓库根目录 `.env.local`、`.env` 与 `platform/ohos/.env.local`（均被 git 忽略），且不会覆盖当前终端已有的环境变量。首次使用复制 `.env.example` 为 `.env.local` 并按需填写即可；多数情况下无需任何变量：
+
+- 本地控制协议默认使用兄弟仓库 `../ExamAware2-Projects/examaware-control/packages/control-protocol/src`。
+- OHOS vendor 归档放入 `platform/ohos/.vendor-cache/` 后由 `pnpm ohos:prepare` 自动解压并复用缓存。
+- DevEco Studio 与 SDK 自动探测常见安装位置，必要时在 `.env.local` 设置 `DEVECO_STUDIO_HOME` 或 `DEVECO_SDK_HOME`。
+
 推荐目录布局（多仓库配置使用相对路径，假定三个仓库位于同一父目录）：
 
 ```text
@@ -93,7 +101,7 @@ node scripts/dev-local-protocol.mjs --inspect 5858 --remoteDebuggingPort 9222
 ```
 
 - 脚本会定位 `../ExamAware2-Projects/examaware-control/packages/control-protocol/src`，校验 `index.ts` 存在，设置环境变量 `EXAMAWARE_CONTROL_PROTOCOL_SRC` 后启动桌面端开发（等价于 `pnpm desktop:dev`，其余参数原样传给 electron-vite）。也可在 VS Code 运行任务 `Desktop: Dev (Local Control Protocol)` 或 WebStorm 运行 `Desktop Dev (Local Protocol)`。
-- 自定义源码位置：将 `EXAMAWARE_CONTROL_PROTOCOL_SRC` 设为 `packages/control-protocol/src/index.ts` 或该 `src` 目录的绝对路径（PowerShell 使用 `$env:EXAMAWARE_CONTROL_PROTOCOL_SRC = "..."`），再运行上述命令。脚本始终会校验入口文件存在并给出明确报错。
+- 自定义源码位置：在仓库根目录 `.env.local` 中设置 `EXAMAWARE_CONTROL_PROTOCOL_SRC=/path/to/examaware-control/packages/control-protocol/src`（或该目录的 `index.ts`），脚本启动时自动读取，无需在每个终端导出；也可临时在当前终端覆盖。脚本始终会校验入口文件存在并给出明确报错。
 - 设置该环境变量后，`packages/desktop/electron.vite.config.ts` 会把 `@dsz-examaware/control-protocol` 及其 `./exam-config` 子路径 alias 到本地源码，并在 main/preload 中排除外部化、在 renderer 中直接打包源码；同时允许开发服务器读取兄弟仓库源码目录。未设置时完全保持现有已安装 Git 依赖行为，生产构建和 CI 不应设置该变量。
 - 也可直接验证本地 alias 构建：`EXAMAWARE_CONTROL_PROTOCOL_SRC=/path/to/examaware-control/packages/control-protocol/src pnpm --filter @dsz-examaware/desktop build`。默认（未设置环境变量）的构建命令保持 `pnpm build` / `pnpm --filter @dsz-examaware/desktop build` 不变。macOS/Linux 也可用相对路径，Windows 请按 shell 语法设置环境变量。
 - 说明：源码 alias 作用于 Electron Vite 的运行时打包（main/preload/renderer）；`tsc` / `vue-tsc` 类型检查仍以已安装的 `@dsz-examaware/control-protocol` 类型声明为准，若同时修改了协议类型，请先更新依赖或在 TypeScript 中按需使用对应源码路径，确认类型检查也通过后再提交。修改完成后取消该环境变量即可恢复默认安装依赖行为。
