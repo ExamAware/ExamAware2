@@ -1,16 +1,22 @@
-import type { PluginLogger, PluginRuntimeContext, ServiceAPI } from './hosting'
 import type { Disposer } from '../runtime/disposable'
 import type { MainContext } from '../runtime/mainContext'
 import type { PluginError, PluginStatus } from '../../shared/types/plugins'
 import type {
   MainPluginContext,
   PluginEntry,
+  PluginLogger,
   PluginPermission,
+  PluginRuntimeContext,
   PluginWindowKind,
   RendererPluginContext
 } from '@dsz-examaware/plugin-sdk'
 
-export type { PluginLogger, PluginRuntimeContext, PluginSettingsAPI, ServiceAPI } from './hosting'
+export type {
+  PluginLogger,
+  PluginRuntimeContext,
+  PluginSettingsAPI,
+  ServiceAPI
+} from '@dsz-examaware/plugin-sdk'
 export type {
   PluginError,
   PluginInstallApproval,
@@ -192,8 +198,6 @@ export interface PluginPreferenceStore {
   setConfig<T = Record<string, any>>(name: string, config: T): Promise<void> | void
   remove?(name: string): Promise<void> | void
 }
-
-export type ServiceAPIExtended = ServiceAPI
 
 export type {
   ServiceProviderRecord,

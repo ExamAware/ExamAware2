@@ -32,6 +32,7 @@ import {
   type PlayerSession,
   type PlayerSessionSnapshot,
   type PluginInfo,
+  type PluginRuntimeContext,
   type PluginsApi,
   type ServicesApi,
   type TimeApi,
@@ -81,7 +82,6 @@ import {
 import { httpApiService } from '../../httpApi/httpApiService'
 import { deepLinkManager } from '../../deepLink/deepLinkManager'
 import { getLogs } from '../../logging/logStore'
-import type { PluginRuntimeContext } from '../hosting'
 import type { PluginListItem, ResolvedPluginManifest } from '../types'
 
 type MainApiPart = Record<string, object>

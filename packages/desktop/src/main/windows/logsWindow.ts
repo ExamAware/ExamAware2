@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { windowManager } from './windowManager'
-import { platform } from '../platform'
+import { buildWindowTitleBarOptions } from './titleBarOverlay'
 
 export function createLogsWindow(): BrowserWindow {
   return windowManager.open(({ commonOptions }) => {
@@ -8,12 +8,7 @@ export function createLogsWindow(): BrowserWindow {
       ...commonOptions(),
       width: 900,
       height: 640,
-      ...(platform.capabilities.supportsTitleBarOverlay
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: { color: 'rgba(0,0,0,0)', height: 35, symbolColor: '#fff' }
-          }
-        : {}),
+      ...buildWindowTitleBarOptions('dark'),
       title: '日志'
     }
 

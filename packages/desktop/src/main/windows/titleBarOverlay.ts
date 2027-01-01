@@ -28,16 +28,15 @@ export function buildTitleBarOverlay(theme?: OverlayTheme): Electron.TitleBarOve
   }
 }
 
-export function buildWindowTitleBarOptions(): Pick<
-  Electron.BrowserWindowConstructorOptions,
-  'titleBarStyle' | 'titleBarOverlay'
-> {
+export function buildWindowTitleBarOptions(
+  theme?: OverlayTheme
+): Pick<Electron.BrowserWindowConstructorOptions, 'titleBarStyle' | 'titleBarOverlay'> {
   if (!platform.capabilities.supportsTitleBarOverlay) {
     return {}
   }
   return {
     titleBarStyle: 'hidden',
-    titleBarOverlay: buildTitleBarOverlay()
+    titleBarOverlay: buildTitleBarOverlay(theme)
   }
 }
 

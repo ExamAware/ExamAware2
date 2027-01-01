@@ -1210,12 +1210,3 @@ export class PluginHost extends EventEmitter {
 function manifestApiVersion(manifest: ResolvedPluginManifest) {
   return manifest.apiVersion
 }
-
-/**
- * 解析默认插件目录。
- * @param appRoot 应用根目录
- * @returns 插件目录数组
- */
-export function resolveDefaultPluginDirs(appRoot: string): string[] {
-  return [path.join(appRoot, 'plugins'), path.join(process.cwd(), 'plugins')]
-}
