@@ -157,7 +157,13 @@ export default defineConfig(({ mode }) => {
       build: {
         outDir: 'dist/renderer',
         minify: isProduction,
-        sourcemap: !isProduction
+        sourcemap: !isProduction,
+        rollupOptions: {
+          input: [
+            resolve(__dirname, 'src/renderer/index.html'),
+            resolve(__dirname, 'src/renderer/win7-about.html')
+          ]
+        }
       },
       resolve: {
         preserveSymlinks: true,

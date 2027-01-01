@@ -205,6 +205,7 @@ const api: DesktopBridge = {
     openCast: () => ipc.send(ipcChannels.windows.openCast),
     openLogs: () => ipc.send(ipcChannels.windows.openLogs),
     openSettings: (page) => ipc.send(ipcChannels.windows.openSettings, page),
+    openWin7About: () => ipc.invoke(ipcChannels.windows.openWin7About),
     openBindControl: () => ipc.send(ipcChannels.windows.openBindControl),
     openQuickStart: () => ipc.send(ipcChannels.windows.openQuickStart),
     onSettingsNavigate: (listener) => ipc.on(ipcChannels.windows.settingsNavigate, listener),

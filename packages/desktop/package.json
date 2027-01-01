@@ -38,6 +38,7 @@
     "build:win:skinned:pack": "node ./scripts/build-win-skinned.mjs --skip-app-build"
   },
   "dependencies": {
+    "7.css": "^0.21.1",
     "@dsz-examaware/control-protocol": "git+https://github.com/ExamAware/ExamAware-Control.git#path:/packages/control-protocol",
     "@dsz-examaware/core": "workspace:*",
     "@dsz-examaware/player": "workspace:*",

@@ -1,4 +1,5 @@
 import * as dgram from 'dgram'
+import { performance } from 'node:perf_hooks'
 import { appLogger } from '../logging/logger'
 import type { TimeSyncInfo } from '../../shared/types/desktop'
 
@@ -73,14 +74,30 @@ function parseNTPResponse(
   return { serverTime, roundTripDelay }
 }
 
+export interface NtpSyncOptions {
+  readonly timeoutMs?: number
+  readonly silent?: boolean
+}
+
+let ntpAnchor: { serverEpochMs: number; monotonicMs: number } | null = null
+
 // 同步时间函数
 export async function syncTimeWithNTP(
-  ntpServer: string = timeSyncInfo.serverAddress
+  ntpServer?: string,
+  options: NtpSyncOptions = {}
 ): Promise<TimeSyncInfo> {
+  const silent = options.silent === true
+  const timeoutMs = options.timeoutMs ?? 5000
+  const serverAddress =
+    ntpServer !== undefined
+      ? ntpServer.trim() || DEFAULT_NTP_SERVER
+      : timeSyncInfo.serverAddress || DEFAULT_NTP_SERVER
   return new Promise((resolve, reject) => {
-    // 更新同步状态
-    timeSyncInfo.syncStatus = 'pending'
-    timeSyncInfo.serverAddress = ntpServer || DEFAULT_NTP_SERVER
+    if (!silent) {
+      // 更新同步状态
+      timeSyncInfo.syncStatus = 'pending'
+      timeSyncInfo.serverAddress = serverAddress
+    }
 
     const socket = dgram.createSocket('udp4')
     let closed = false
@@ -91,10 +108,12 @@ export async function syncTimeWithNTP(
         socket.close()
       } catch (e) {
         // 忽略“Not running”等关闭异常，避免主进程崩溃
-        // 记录一次错误信息便于追踪
-        try {
-          appLogger.error('[NTP] socket.close error:', e as Error)
-        } catch {}
+        // 静默检查不写入日志，避免暴露后台时间校验
+        if (!silent) {
+          try {
+            appLogger.error('[NTP] socket.close error:', e as Error)
+          } catch {}
+        }
       }
     }
     const ntpPacket = createNTPPacket()
@@ -103,17 +122,21 @@ export async function syncTimeWithNTP(
     // 超时处理
     const timeoutId = setTimeout(() => {
       safeClose()
-      timeSyncInfo.syncStatus = 'error'
-      timeSyncInfo.errorMessage = '与 NTP 服务器通信超时'
+      if (!silent) {
+        timeSyncInfo.syncStatus = 'error'
+        timeSyncInfo.errorMessage = '与 NTP 服务器通信超时'
+      }
       reject(new Error('与 NTP 服务器通信超时'))
-    }, 5000)
+    }, timeoutMs)
 
     // 错误处理
     socket.on('error', (err) => {
       clearTimeout(timeoutId)
       safeClose()
-      timeSyncInfo.syncStatus = 'error'
-      timeSyncInfo.errorMessage = `NTP 同步错误: ${err.message}`
+      if (!silent) {
+        timeSyncInfo.syncStatus = 'error'
+        timeSyncInfo.errorMessage = `NTP 同步错误: ${err.message}`
+      }
       reject(err)
     })
 
@@ -125,30 +148,37 @@ export async function syncTimeWithNTP(
         const currentLocalTime = Date.now()
         const offset = serverTime - currentLocalTime
 
-        // 更新时间同步信息
-        timeSyncInfo.offset = offset
-        timeSyncInfo.roundTripDelay = roundTripDelay
-        timeSyncInfo.lastSyncTime = currentLocalTime
-        timeSyncInfo.syncStatus = 'success'
-        timeSyncInfo.errorMessage = undefined
+        ntpAnchor = { serverEpochMs: serverTime, monotonicMs: performance.now() }
+        if (!silent) {
+          // 更新时间同步信息
+          timeSyncInfo.offset = offset
+          timeSyncInfo.roundTripDelay = roundTripDelay
+          timeSyncInfo.lastSyncTime = currentLocalTime
+          timeSyncInfo.syncStatus = 'success'
+          timeSyncInfo.errorMessage = undefined
+        }
 
         safeClose()
         resolve({ ...timeSyncInfo })
       } catch {
         safeClose()
-        timeSyncInfo.syncStatus = 'error'
-        timeSyncInfo.errorMessage = '解析 NTP 响应失败'
+        if (!silent) {
+          timeSyncInfo.syncStatus = 'error'
+          timeSyncInfo.errorMessage = '解析 NTP 响应失败'
+        }
         reject(new Error('解析 NTP 响应失败'))
       }
     })
 
     // 发送 NTP 请求
-    socket.send(ntpPacket, 0, NTP_PACKET_SIZE, NTP_PORT, timeSyncInfo.serverAddress, (err) => {
+    socket.send(ntpPacket, 0, NTP_PACKET_SIZE, NTP_PORT, serverAddress, (err) => {
       if (err) {
         clearTimeout(timeoutId)
         safeClose()
-        timeSyncInfo.syncStatus = 'error'
-        timeSyncInfo.errorMessage = `发送 NTP 请求失败: ${err.message}`
+        if (!silent) {
+          timeSyncInfo.syncStatus = 'error'
+          timeSyncInfo.errorMessage = `发送 NTP 请求失败: ${err.message}`
+        }
         reject(err)
       }
     })
@@ -168,6 +198,16 @@ export function getTimeSyncInfo(): TimeSyncInfo {
 // 获取校准后的当前时间
 export function getSyncedTime(): number {
   return Date.now() + timeSyncInfo.offset + timeSyncInfo.manualOffset
+}
+
+export function getNtpNowMs(): number | null {
+  if (!ntpAnchor) return null
+  return ntpAnchor.serverEpochMs + (performance.now() - ntpAnchor.monotonicMs)
+}
+
+export function getNtpDate(): Date | null {
+  const now = getNtpNowMs()
+  return now === null ? null : new Date(now)
 }
 
 // 禁用时间同步

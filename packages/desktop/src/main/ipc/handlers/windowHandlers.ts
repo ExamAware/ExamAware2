@@ -11,7 +11,9 @@ import { playerSessionService } from '../../player/playerSessionService'
 import { createPluginStoreWindow } from '../../windows/pluginStoreWindow'
 import { createQuickStartWindow } from '../../windows/quickStartWindow'
 import { createSettingsWindow } from '../../windows/settingsWindow'
+import { openWin7AboutWindow } from '../../windows/win7AboutWindow'
 import { windowManager } from '../../windows/windowManager'
+import { shouldOpenDetachedAboutWindow } from '../../aboutWindowTrigger'
 import type { IpcRegistrar } from '../ipcRegistrar'
 import { platform } from '../../platform'
 
@@ -27,6 +29,10 @@ export function registerWindowHandlers(ipc: IpcRegistrar) {
   })
   ipc.on(ipcChannels.windows.openLogs, () => createLogsWindow())
   ipc.on(ipcChannels.windows.openSettings, (_event, page) => createSettingsWindow(page))
+  ipc.handle(ipcChannels.windows.openWin7About, async () => {
+    if (!(await shouldOpenDetachedAboutWindow())) return false
+    return openWin7AboutWindow()
+  })
   ipc.on(ipcChannels.windows.openBindControl, () => createBindControlWindow())
   ipc.on(ipcChannels.windows.openQuickStart, () => createQuickStartWindow())
   ipc.on(ipcChannels.windows.openPluginStore, () => createPluginStoreWindow())

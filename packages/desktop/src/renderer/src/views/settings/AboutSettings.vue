@@ -1,5 +1,5 @@
 <template>
-  <div class="settings-page about-settings">
+  <div v-if="aboutViewMode === 'normal'" class="settings-page about-settings">
     <div class="logo-wrap">
       <img :src="logo" alt="logo" class="logo" />
     </div>
@@ -46,6 +46,15 @@ const codename = APP_CODENAME
 const gitHash = ref(APP_GIT_HASH_SHORT || 'unknown')
 const showLicense = ref(false)
 const licenseText = ref(gplText)
+const aboutViewMode = ref<'checking' | 'normal'>('checking')
+
+async function openDetachedAbout(): Promise<boolean> {
+  try {
+    return await window.api.windows.openWin7About()
+  } catch {
+    return false
+  }
+}
 
 function openGithub() {
   window.open('https://github.com/ExamAware/ExamAware2', '_blank')
@@ -63,7 +72,10 @@ async function ensureVersion() {
   version.value = composeVersionLabel(match?.[1] || 'dev')
 }
 
-onMounted(() => {
+onMounted(async () => {
+  const opened = await openDetachedAbout()
+  if (opened) return
+  aboutViewMode.value = 'normal'
   ensureVersion()
 })
 

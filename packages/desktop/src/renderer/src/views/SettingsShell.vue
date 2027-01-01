@@ -19,7 +19,7 @@
             <component :is="currentPage.component" />
           </div>
         </transition>
-        <div v-if="!currentPage" class="empty">
+        <div v-if="!currentPage && route.params.page !== 'about'" class="empty">
           <span v-if="loadError" class="error">{{ loadError }}</span>
           <span v-else>暂无可用设置页面</span>
         </div>
@@ -92,12 +92,83 @@ async function loadCurrent() {
   }
 }
 
+function defaultNonAboutPageId(): string | null {
+  return pages.value.find((page) => page.id !== 'about')?.id ?? null
+}
+
+function routePageId(): string | null {
+  return (route.params.page as string | undefined) || null
+}
+
+let aboutRouteCheckPending = false
+
+async function redirectAwayFromAboutIfOpened(): Promise<boolean> {
+  if (aboutRouteCheckPending) return false
+  aboutRouteCheckPending = true
+  try {
+    const opened = await openDetachedAbout()
+    if (!opened) return false
+    const fallback = defaultNonAboutPageId()
+    if (fallback && routePageId() === 'about') {
+      await router.replace({ name: 'settings', params: { page: fallback } })
+    }
+    return true
+  } finally {
+    aboutRouteCheckPending = false
+  }
+}
+
+async function openAboutFromNavigation(): Promise<void> {
+  if (await openDetachedAbout()) {
+    const fallback = defaultNonAboutPageId()
+    if (fallback && routePageId() === 'about') {
+      await router.replace({ name: 'settings', params: { page: fallback } })
+    }
+    return
+  }
+  if (registry?.get?.('about')) await router.replace({ path: '/settings/about' })
+}
+
 function ensureActiveFromRoute() {
-  const id = (route.params.page as string) || pages.value[0]?.id || null
+  const routePage = routePageId()
+  if (routePage === 'about') {
+    if (active.value !== 'about') active.value = 'about'
+    void redirectAwayFromAboutIfOpened()
+    return
+  }
+  const id = routePage || defaultNonAboutPageId() || pages.value[0]?.id || null
   if (id && id !== active.value) active.value = id
 }
 
-function onChange(val: string) {
+async function openDetachedAbout(): Promise<boolean> {
+  try {
+    return await window.api.windows.openWin7About()
+  } catch {
+    return false
+  }
+}
+
+function currentSettingsPageId(): string | null {
+  if (currentPage.value?.id) return currentPage.value.id
+  const routePage = route.params.page as string | undefined
+  if (routePage) return routePage
+  return defaultNonAboutPageId()
+}
+
+async function onChange(val: string) {
+  if (val === 'about') {
+    const previous = currentSettingsPageId()
+    active.value = previous
+    if (await openDetachedAbout()) {
+      if (previous === 'about' && routePageId() === 'about') {
+        const fallback = defaultNonAboutPageId()
+        if (fallback) await router.replace({ name: 'settings', params: { page: fallback } })
+      }
+      return
+    }
+    router.replace({ name: 'settings', params: { page: 'about' } })
+    return
+  }
   router.replace({ name: 'settings', params: { page: val } })
 }
 
@@ -114,6 +185,10 @@ watch(pages, () => {
 
 onMounted(() => {
   stopSettingsNavigation = window.api.windows.onSettingsNavigate((page) => {
+    if (page === 'about') {
+      void openAboutFromNavigation()
+      return
+    }
     if (registry?.get?.(page)) void router.replace({ path: `/settings/${page}` })
   })
   ensureActiveFromRoute()
