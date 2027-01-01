@@ -26,7 +26,7 @@
                 <div v-for="share in peer.shares" :key="share.id" class="share-card">
                   <div class="share-card-title">{{ share.examName }}</div>
                   <div class="share-card-desc">
-                    {{ share.examCount || 0 }} 个考试条目 · 来自 {{ peer.name }}
+                    {{ share.examCount || 0 }} 个考试条目，来自 {{ peer.name }}
                   </div>
                   <div class="share-card-actions">
                     <t-button size="small" variant="outline" @click="openShare(peer.id, share.id)">

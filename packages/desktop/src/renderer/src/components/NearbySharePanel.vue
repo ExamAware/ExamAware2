@@ -32,7 +32,7 @@
       <div v-for="s in localShares" :key="s.id" class="share-item">
         <div class="share-title">{{ s.examName }}</div>
         <div class="share-desc">
-          {{ s.examCount }} 个考试条目 · 更新 {{ formatTime(s.updatedAt) }}
+          {{ s.examCount }} 个考试条目，更新 {{ formatTime(s.updatedAt) }}
         </div>
       </div>
     </div>

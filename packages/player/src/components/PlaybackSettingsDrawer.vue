@@ -92,7 +92,7 @@
           </div>
         </div>
         <div v-if="isDevMode" class="settings-group dev-reminder-tools">
-          <div class="settings-label">调试 · 全屏提醒</div>
+          <div class="settings-label">调试 / 全屏提醒</div>
           <div class="settings-control">
             <t-space direction="vertical" :size="8" style="width: 100%">
               <div class="settings-hint">仅在开发模式可见，用于预览彩色提醒动画</div>

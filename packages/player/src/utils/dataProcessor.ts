@@ -103,7 +103,7 @@ export class ExamDataProcessor {
       const timeRemaining = startTime - now;
       return {
         status: 'pending',
-        message: `未开始 · 开始时间 ${new Date(startTime).toLocaleString()}`,
+        message: `未开始，开始时间 ${new Date(startTime).toLocaleString()}`,
         timeRemaining
       };
     } else if (now >= startTime && now < endTime) {
