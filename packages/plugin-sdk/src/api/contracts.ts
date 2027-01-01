@@ -6,6 +6,7 @@ import type {
 import type { RpcClientProxy, RpcServiceToken } from '@dsz-examaware/rpc';
 import type { Disposable, DisposableLike, PluginAwaitable } from './disposable';
 import type { CommandHandler, CommandToken, EventToken, PluginServiceToken } from './tokens';
+import type { PlatformApi } from './capabilities';
 
 export interface PluginAppInfo {
   name: string;
@@ -766,4 +767,5 @@ export interface ExamAwareRendererApi<
   TSettings extends object = Record<string, unknown>
 > extends ExamAwareCommonApi<TSettings> {
   ui: UiApi;
+  platform: PlatformApi;
 }

@@ -11,24 +11,26 @@ import { getSyncedTime } from '@renderer/utils/timeUtils'
 import type { ExamInfo } from '@renderer/core/configTypes'
 import { useEditorPluginStore } from '@renderer/stores/editorPluginStore'
 import { setEditorRuntime } from '@renderer/core/editorBridge'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 const windowAPI = window.api.windows
 const isMacOS = windowAPI?.platform === 'darwin'
 const isWindows = windowAPI?.platform === 'win32'
+const platformCapabilities = desktopPlatform.capabilities
 console.log('platform: ' + windowAPI?.platform)
 
 const config = reactive<CodeLayoutConfig>({
   ...defaultCodeLayoutConfig,
   primarySideBarSwitchWithActivityBar: true,
   primarySideBarPosition: 'left',
-  titleBar: true,
-  titleBarShowCustomizeLayout: true,
+  titleBar: !platformCapabilities.usesNativeWindowFrame,
+  titleBarShowCustomizeLayout: !platformCapabilities.usesNativeWindowFrame,
   activityBar: true,
   primarySideBar: true,
   secondarySideBar: false,
   bottomPanel: true,
   statusBar: true,
-  menuBar: true,
+  menuBar: !platformCapabilities.usesNativeWindowFrame,
   bottomPanelMaximize: false,
   primarySideBarWidth: 40
 })
@@ -67,6 +69,16 @@ const {
   configManager
 } = useExamEditor()
 
+if (platformCapabilities.usesNativeWindowFrame) {
+  watch(
+    windowTitle,
+    (title) => {
+      document.title = title || '考试编辑器'
+    },
+    { immediate: true }
+  )
+}
+
 // 使用布局管理器
 const {
   codeLayout,
@@ -85,6 +97,7 @@ let shareSyncTimer: ReturnType<typeof setTimeout> | null = null
 let shareSyncInterval: ReturnType<typeof setInterval> | null = null
 
 const pushShare = async () => {
+  if (!platformCapabilities.supportsShare) return
   try {
     const cfg = await window.api.cast.getConfig()
     if (!cfg?.enabled || !cfg?.shareEnabled) return
@@ -104,6 +117,7 @@ const pushShare = async () => {
 }
 
 const scheduleShareSync = () => {
+  if (!platformCapabilities.supportsShare) return
   if (shareSyncTimer) clearTimeout(shareSyncTimer)
   shareSyncTimer = setTimeout(() => {
     void pushShare()
@@ -338,7 +352,7 @@ onMounted(async () => {
     onPresentation: () => {
       void startPresentation()
     },
-    onCast: openCastWindow,
+    onCast: platformCapabilities.supportsCast ? openCastWindow : undefined,
     onAddExam: addExam,
     onDeleteExam: deleteCurrentExam,
     onNextExam: nextExam,
@@ -361,10 +375,12 @@ onMounted(async () => {
     activeTabUid.value = null
   }
 
-  scheduleShareSync()
-  shareSyncInterval = setInterval(() => {
-    void pushShare()
-  }, 5000)
+  if (platformCapabilities.supportsShare) {
+    scheduleShareSync()
+    shareSyncInterval = setInterval(() => {
+      void pushShare()
+    }, 5000)
+  }
 
   // 检查 CodeLayout 实例
   setTimeout(() => {

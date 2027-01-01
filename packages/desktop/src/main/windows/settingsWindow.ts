@@ -3,9 +3,9 @@ import { ipcChannels } from '../../shared/ipc/channels'
 import { sendIpcEvent } from '../../shared/ipc/sender'
 import { windowManager } from './windowManager'
 import {
-  buildTitleBarOverlay,
   applyTitleBarOverlay,
-  attachTitleBarOverlayLifecycle
+  attachTitleBarOverlayLifecycle,
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 
 export function createSettingsWindow(page?: string): BrowserWindow {
@@ -15,12 +15,7 @@ export function createSettingsWindow(page?: string): BrowserWindow {
       ...commonOptions(),
       width: 1280,
       height: 700,
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       title: '应用设置'
     }
 

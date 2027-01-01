@@ -3,7 +3,7 @@ import type { BrowserWindowConstructorOptions } from 'electron'
 import { setActivePinia } from 'pinia'
 import type { AppContext } from '../app/types'
 import type { UIDensity } from '@dsz-examaware/player'
-import type { ControlApi } from '@dsz-examaware/plugin-sdk'
+import type { ControlApi, PlatformApi } from '@dsz-examaware/plugin-sdk'
 import { DisposerGroup } from './disposable'
 import { useSettingsStore } from '../stores/settingsStore'
 import { useSettingRef, type UseSettingOptions } from '../composables/useSetting'
@@ -17,6 +17,7 @@ import {
 } from '../composables/usePlaybackSettings'
 import { useControlAgent } from '../composables/useControlAgent'
 import { createDesktopPluginHost } from './desktopPluginHost'
+import { createDesktopPlatformApi } from './platform'
 import type {
   PluginInstallApproval,
   PluginListItem,
@@ -135,6 +136,7 @@ export interface DesktopServicesAPI {
 
 export interface DesktopAPI {
   ctx: AppContext
+  platform: PlatformApi
   settings: SettingsGateway
   playback: PlaybackAPI
   control: ControlApi
@@ -176,6 +178,7 @@ export function initDesktopApi(ctx: AppContext, app?: App): DesktopAPI {
 
   const api: DesktopAPI = {
     ctx,
+    platform: createDesktopPlatformApi(),
     settings: settingsGateway,
     playback,
     control,

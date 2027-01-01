@@ -11,27 +11,32 @@ const router = createRouter({
         {
           path: 'mainpage',
           name: 'mainpage',
-          component: () => import('@renderer/views/home/MainpageView.vue')
+          component: () => import('@renderer/views/home/MainpageView.vue'),
+          meta: { title: 'ExamAware' }
         },
         {
           path: 'playerhome',
           name: 'playerhome',
-          component: () => import('@renderer/views/home/PlayerHomeView.vue')
+          component: () => import('@renderer/views/home/PlayerHomeView.vue'),
+          meta: { title: '放映器' }
         },
         {
           path: 'playerhome/url',
           name: 'playerhome-url',
-          component: () => import('@renderer/views/home/UrlPlayerView.vue')
+          component: () => import('@renderer/views/home/UrlPlayerView.vue'),
+          meta: { title: '从 URL 放映' }
         },
         {
           path: 'discover',
           name: 'discover',
-          component: () => import('@renderer/views/home/DiscoverView.vue')
+          component: () => import('@renderer/views/home/DiscoverView.vue'),
+          meta: { title: '发现' }
         },
         {
           path: 'ntpsettings',
           name: 'ntpsettings',
-          component: () => import('@renderer/views/home/ntpSettingsPage.vue')
+          component: () => import('@renderer/views/home/ntpSettingsPage.vue'),
+          meta: { title: '时间同步' }
         }
       ]
     },
@@ -39,12 +44,13 @@ const router = createRouter({
       path: '/editor',
       name: 'editor',
       component: () => import('@renderer/views/EditorView.vue'),
-      meta: { hideTitlebar: true }
+      meta: { hideTitlebar: true, title: '考试编辑器' }
     },
     {
       path: '/settings/:page?',
       name: 'settings',
-      component: () => import('@renderer/views/SettingsShell.vue')
+      component: () => import('@renderer/views/SettingsShell.vue'),
+      meta: { title: '应用设置' }
     },
     {
       path: '/quick-start',
@@ -61,22 +67,29 @@ const router = createRouter({
     {
       path: '/plugin-store',
       name: 'plugin-store',
-      component: () => import('@renderer/views/PluginStoreWindow.vue')
+      component: () => import('@renderer/views/PluginStoreWindow.vue'),
+      meta: { title: '插件商店' }
     },
     // 播放器独立窗口路由（由主进程以 #/playerview 打开）
     {
       path: '/playerview',
       name: 'playerview',
       component: () => import('@renderer/views/PlayerView.vue'),
-      meta: { hideTitlebar: true }
+      meta: { hideTitlebar: true, title: 'ExamAware 放映器' }
     },
     {
       path: '/cast',
       name: 'cast',
-      component: () => import('@renderer/views/CastWindow.vue')
+      component: () => import('@renderer/views/CastWindow.vue'),
+      meta: { title: '共享与投送' }
     },
     // 独立日志窗口可直接使用 #/logs 打开
-    { path: '/logs', name: 'logs', component: () => import('@renderer/views/LogsView.vue') },
+    {
+      path: '/logs',
+      name: 'logs',
+      component: () => import('@renderer/views/LogsView.vue'),
+      meta: { title: '日志' }
+    },
     // 托盘弹出菜单（自绘），隐藏标题栏
     {
       path: '/tray',
@@ -90,9 +103,12 @@ const router = createRouter({
 // 标记托盘弹窗页面，使全局样式可根据该标记应用半透明背景以透出 macOS vibrancy
 router.afterEach((to) => {
   const root = document.documentElement || document.body
-  if (!root) return
-  if (to.name === 'tray') root.setAttribute('data-tray-popover', '')
-  else root.removeAttribute('data-tray-popover')
+  if (root) {
+    if (to.name === 'tray') root.setAttribute('data-tray-popover', '')
+    else root.removeAttribute('data-tray-popover')
+  }
+  const title = typeof to.meta.title === 'string' ? to.meta.title : 'ExamAware'
+  document.title = title
 })
 
 export default router

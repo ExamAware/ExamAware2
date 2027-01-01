@@ -10,6 +10,7 @@ import {
   ApiIcon,
   ShareIcon
 } from 'tdesign-icons-vue-next'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 /**
  * 布局管理器
@@ -94,26 +95,28 @@ export class LayoutManager {
     })
 
     // 共享分组（主侧边栏）
-    const groupShare = this.codeLayout.addGroup(
-      {
-        title: '共享',
-        tooltip: 'Sharing',
-        name: 'share',
-        badge: '',
-        iconLarge: () => h(ShareIcon, { size: '16pt' })
-      },
-      'primarySideBar'
-    )
+    if (desktopPlatform.capabilities.supportsShare) {
+      const groupShare = this.codeLayout.addGroup(
+        {
+          title: '共享',
+          tooltip: 'Sharing',
+          name: 'share',
+          badge: '',
+          iconLarge: () => h(ShareIcon, { size: '16pt' })
+        },
+        'primarySideBar'
+      )
 
-    groupShare.addPanel({
-      title: '就近共享',
-      tooltip: 'Nearby Share',
-      name: 'share.nearby',
-      noHide: false,
-      startOpen: true,
-      iconSmall: () => h(ShareIcon),
-      iconLarge: () => h(ShareIcon, { size: '16pt' })
-    })
+      groupShare.addPanel({
+        title: '就近共享',
+        tooltip: 'Nearby Share',
+        name: 'share.nearby',
+        noHide: false,
+        startOpen: true,
+        iconSmall: () => h(ShareIcon),
+        iconLarge: () => h(ShareIcon, { size: '16pt' })
+      })
+    }
 
     // 操作记录独立分组（在主侧边栏）
     const groupHistory = this.codeLayout.addGroup(

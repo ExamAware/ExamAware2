@@ -1,6 +1,7 @@
 import type { App } from 'vue'
 import type { AppModule } from '../types'
 import { pagesKey } from '../injectionKeys'
+import { desktopPlatform } from '../../runtime/platform'
 
 export interface PageMeta {
   id: string
@@ -68,6 +69,7 @@ export const pagesModule: AppModule = {
   name: 'pages',
   install(app: App, ctx) {
     const registry = new PagesRegistry()
+    const supportsDiscover = desktopPlatform.capabilities.supportsDiscover
     // helpers
     const add = (meta: PageMeta) => registry.register(meta)
     ctx.addPage = async (meta: PageMeta) => {
@@ -106,6 +108,7 @@ export const pagesModule: AppModule = {
             order: 3,
             group: 'sidebar' as const,
             routeName: 'discover',
+            visible: supportsDiscover,
             component: () => import('@renderer/views/home/DiscoverView.vue')
           },
           {
@@ -153,6 +156,7 @@ export const pagesModule: AppModule = {
         order: 3,
         group: 'sidebar',
         routeName: 'discover',
+        visible: supportsDiscover,
         component: () => import('@renderer/views/home/DiscoverView.vue')
       })
       add({

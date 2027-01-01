@@ -54,6 +54,7 @@ import type {
   PreparedPlayerSource
 } from '@dsz-examaware/plugin-sdk'
 import type { ControlAgentEvent } from '../types/control'
+import type { NativeSystemInfo } from '../platform/capabilities'
 
 export interface WindowOpenRequest {
   id?: string
@@ -74,6 +75,12 @@ export interface NetworkResponseWire {
 }
 
 export const ipcChannels = {
+  system: {
+    nativeInfo: invokeEndpoint<[], NativeSystemInfo>('system:native-info'),
+    requestNotification: invokeEndpoint<[], boolean>('system:native-request-notification'),
+    requestUserDirectories: invokeEndpoint<[], boolean>('system:native-request-user-directories'),
+    openApplicationInfo: invokeEndpoint<[], boolean>('system:native-open-application-info')
+  },
   app: {
     getInfo: invokeEndpoint<[], PluginAppInfo>('app:info'),
     getVersion: invokeEndpoint<[], string>('app:get-version'),

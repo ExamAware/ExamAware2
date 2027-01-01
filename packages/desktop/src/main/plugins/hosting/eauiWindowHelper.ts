@@ -15,7 +15,52 @@ export interface CreateEauiWindowOptions {
   buildUi: (ctx: PluginRuntimeContext) => void
 }
 
+interface DesktopWindowOpenPayload {
+  id: string
+  route: string
+  options: BrowserWindowConstructorOptions
+}
+
+interface DesktopWindowOpenResult {
+  id: string
+  browserWindowId: number
+}
+
 const defaultRoute = 'plugin-eaui-window'
+
+function getWindowOpen(
+  ctx: PluginRuntimeContext
+):
+  | ((payload: DesktopWindowOpenPayload) => Promise<DesktopWindowOpenResult | undefined>)
+  | undefined {
+  const desktopApi = ctx.desktopApi
+  if (!desktopApi || typeof desktopApi !== 'object' || !('ui' in desktopApi)) return undefined
+  const ui = desktopApi.ui
+  if (!ui || typeof ui !== 'object' || !('windows' in ui)) return undefined
+  const windows = ui.windows
+  if (!windows || typeof windows !== 'object' || !('open' in windows)) return undefined
+  const open = windows.open
+  if (typeof open !== 'function') return undefined
+  return (payload) => open.call(windows, payload) as Promise<DesktopWindowOpenResult | undefined>
+}
+
+function usesNativeWindowFrame(ctx: PluginRuntimeContext): boolean {
+  const desktopApi = ctx.desktopApi
+  if (!desktopApi || typeof desktopApi !== 'object' || !('platform' in desktopApi)) {
+    return false
+  }
+  const platform = desktopApi.platform
+  if (!platform || typeof platform !== 'object' || !('capabilities' in platform)) {
+    return false
+  }
+  const capabilities = platform.capabilities
+  return (
+    !!capabilities &&
+    typeof capabilities === 'object' &&
+    'usesNativeWindowFrame' in capabilities &&
+    capabilities.usesNativeWindowFrame === true
+  )
+}
 
 // Helper: open a dedicated Electron window (via desktopApi.ui.windows) and build eaui UI only inside it.
 export async function createEauiWindowForPlugin(
@@ -26,20 +71,30 @@ export async function createEauiWindowForPlugin(
 
   const routeId = options.routeId ?? defaultRoute
   const hashMarker = `#/${routeId}`
-  const loc = (typeof globalThis !== 'undefined' && (globalThis as any).location) || null
-  const isPluginWindow = !!loc && typeof loc.hash === 'string' && loc.hash.includes(hashMarker)
+  const location: unknown =
+    typeof globalThis !== 'undefined' && 'location' in globalThis ? globalThis.location : undefined
+  const isPluginWindow =
+    !!location &&
+    typeof location === 'object' &&
+    'hash' in location &&
+    typeof location.hash === 'string' &&
+    location.hash.includes(hashMarker)
 
   // In main renderer: spawn the dedicated Electron window, then bail out.
   if (!isPluginWindow) {
     try {
-      const extraOptions: BrowserWindowConstructorOptions = {
-        frame: false,
-        titleBarStyle: 'hidden',
-        titleBarOverlay: { height: 36 },
-        ...(options.electronWindow?.extraOptions ?? {})
-      }
+      const extraOptionsInput = options.electronWindow?.extraOptions ?? {}
+      const extraOptions: BrowserWindowConstructorOptions = usesNativeWindowFrame(ctx)
+        ? { ...extraOptionsInput }
+        : {
+            frame: false,
+            titleBarStyle: 'hidden',
+            titleBarOverlay: { height: 36 },
+            ...extraOptionsInput
+          }
 
-      const opened = await (ctx as any)?.desktopApi?.ui?.windows?.open?.({
+      const openWindow = getWindowOpen(ctx)
+      const opened = await openWindow?.({
         id: routeId,
         route: routeId,
         options: {

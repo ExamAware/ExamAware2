@@ -3,7 +3,7 @@ import { windowManager } from './windowManager'
 import {
   applyTitleBarOverlay,
   attachTitleBarOverlayLifecycle,
-  buildTitleBarOverlay
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 
 export function createBindControlWindow(): BrowserWindow {
@@ -16,12 +16,7 @@ export function createBindControlWindow(): BrowserWindow {
       height: 720,
       minWidth: 560,
       minHeight: 620,
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       title: '绑定学校集控'
     },
     setup(win) {

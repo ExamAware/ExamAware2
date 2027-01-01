@@ -1,9 +1,9 @@
 import { BrowserWindow } from 'electron'
 import { windowManager } from './windowManager'
 import {
-  buildTitleBarOverlay,
   applyTitleBarOverlay,
-  attachTitleBarOverlayLifecycle
+  attachTitleBarOverlayLifecycle,
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 
 export function createCastWindow(): BrowserWindow {
@@ -13,12 +13,7 @@ export function createCastWindow(): BrowserWindow {
       width: 400,
       height: 300,
       alwaysOnTop: true,
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       title: '共享与投送'
     }
 

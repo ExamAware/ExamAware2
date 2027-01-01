@@ -6,6 +6,7 @@ import type { PlayerConfigStatus } from '../../shared/types/desktop'
 import { windowManager } from './windowManager'
 import { appLogger } from '../logging/logger'
 import { setSharedConfig } from '../config/sharedConfigStore'
+import { platform } from '../platform'
 
 const CONFIG_ACK_TIMEOUT_MS = 5000
 
@@ -48,6 +49,10 @@ export function createPlayerWindow(
         kiosk: windowOptions.kiosk ?? !is.dev
       },
       setup: (playerWindow) => {
+        const screenWakeLock = platform.createScreenWakeLock()
+        const keepDisplayAwake = () => screenWakeLock.acquire('player')
+        playerWindow.on('show', keepDisplayAwake)
+
         if (windowOptions.alwaysOnTop ?? !is.dev) {
           playerWindow.setAlwaysOnTop(true, 'screen-saver')
         }
@@ -162,6 +167,8 @@ export function createPlayerWindow(
 
         // 返回清理函数供 WindowManager 调用
         return () => {
+          playerWindow.off('show', keepDisplayAwake)
+          screenWakeLock.release()
           ipcMain.off(ipcChannels.player.exitWindow.channel, onRendererExit)
           ipcMain.off(ipcChannels.windows.rendererReady.channel, onRendererReady)
           ipcMain.off(ipcChannels.player.configStatus.channel, onConfigStatus)

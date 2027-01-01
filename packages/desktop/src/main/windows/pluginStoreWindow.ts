@@ -1,9 +1,9 @@
 import { BrowserWindow } from 'electron'
 import { windowManager } from './windowManager'
 import {
-  buildTitleBarOverlay,
   applyTitleBarOverlay,
-  attachTitleBarOverlayLifecycle
+  attachTitleBarOverlayLifecycle,
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 
 export function createPluginStoreWindow(): BrowserWindow {
@@ -14,12 +14,7 @@ export function createPluginStoreWindow(): BrowserWindow {
       height: 780,
       minWidth: 960,
       minHeight: 640,
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       title: '插件商店'
     }
 

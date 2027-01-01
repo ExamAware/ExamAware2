@@ -1,5 +1,9 @@
 <template>
-  <header v-if="platform !== 'linux'" class="ea-titlebar" @dblclick="toggleMaximize">
+  <header
+    v-if="platform !== 'linux' && !desktopPlatform.capabilities.usesNativeWindowFrame"
+    class="ea-titlebar"
+    @dblclick="toggleMaximize"
+  >
     <div class="ea-titlebar__side left" :class="platform">
       <slot name="left">
         <span class="ea-titlebar__title" v-if="title">{{ title }}</span>
@@ -14,6 +18,7 @@
 
 <script setup lang="ts">
 import { useWindowControls } from '@renderer/composables/useWindowControls'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 defineProps<{ title?: string }>()
 

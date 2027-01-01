@@ -1,6 +1,7 @@
 import { markRaw, type App, type Component } from 'vue'
 import type { AppModule } from '../types'
 import { settingsKey } from '../injectionKeys'
+import { desktopPlatform } from '../../runtime/platform'
 
 export interface SettingsPageMeta {
   id: string
@@ -66,6 +67,7 @@ export const settingsModule: AppModule = {
   name: 'settings',
   install(app: App, ctx) {
     const registry = new SettingsRegistry()
+    const supportsCast = desktopPlatform.capabilities.supportsCast
     const defaults: SettingsPageMeta[] = [
       {
         id: 'basic',
@@ -172,7 +174,9 @@ export const settingsModule: AppModule = {
       ? (meta: SettingsPageMeta) => addSettingsPage(meta)
       : (meta: SettingsPageMeta) => registry.register(meta)
 
-    defaults.forEach((page) => registerDefault(page))
+    defaults
+      .filter((page) => page.id !== 'cast' || supportsCast)
+      .forEach((page) => registerDefault(page))
   },
   uninstall(app: App, ctx) {
     if ((app.config.globalProperties as any).$settings) {

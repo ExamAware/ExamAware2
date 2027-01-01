@@ -1,0 +1,8 @@
+{
+  "version": "37.3.0-20261113.1",
+  "abi": 138,
+  "archiveName": "v37.3.0-20261113.1-release.zip",
+  "innerArchive": "libelectron_138.tar.gz",
+  "vendorPath": "libelectron/ohos_hap",
+  "sha256": "6ed92b29aa29be1097fa9191df415f7551d0396522de4d25383797f1d6c8c4d0"
+}

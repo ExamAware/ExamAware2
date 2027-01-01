@@ -38,6 +38,9 @@ import { playerSessionService } from './player/playerSessionService'
 import { createDesktopControlAgentService } from './control/controlRuntime'
 import { controlService } from './control/controlService'
 import type { ControlAgentService } from './control/controlAgentService'
+import { platform } from './platform'
+
+platform.initialize()
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -97,7 +100,9 @@ patchConsoleWithLogger()
 initLoggingConfig()
 appLogger.info('Logger initialized')
 httpApiService.loadConfig()
-castService.loadConfig()
+if (platform.capabilities.supportsCast) {
+  castService.loadConfig()
+}
 
 let pluginHost: PluginHost | null = null
 let disposeDeepLinks = () => {}
@@ -162,8 +167,8 @@ if (envEditorData) {
   })
 }
 
-// 单实例锁，确保协议调用复用已有实例
-const gotLock = app.requestSingleInstanceLock()
+// 单实例锁，确保协议调用复用已有实例（HarmonyOS 由 UIAbility launchType 管理实例）
+const gotLock = platform.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
   process.exit(0)
@@ -194,9 +199,11 @@ const handleBeforeQuit = createShutdownCoordinator({
     try {
       void httpApiService.dispose()
     } catch {}
-    try {
-      void castService.dispose()
-    } catch {}
+    if (platform.capabilities.supportsCast) {
+      try {
+        void castService.dispose()
+      } catch {}
+    }
     try {
       void controlAgentService?.dispose()
     } catch {}
@@ -216,31 +223,37 @@ const handleBeforeQuit = createShutdownCoordinator({
 })
 app.on('before-quit', handleBeforeQuit)
 
-app.on('second-instance', (_event, argv) => {
-  const deepLinkArg = argv.find((arg) => arg.startsWith('examaware://'))
-  if (deepLinkArg) {
-    deepLinkManager.enqueue(deepLinkArg)
-  }
-  try {
-    const main = windowManager.get('main') ?? createMainWindow()
-    if (main) {
-      if (main.isMinimized()) main.restore()
-      if (!main.isVisible()) main.show()
-      main.focus()
+if (platform.capabilities.supportsSingleInstanceLock) {
+  app.on('second-instance', (_event, argv) => {
+    const deepLinkArg = argv.find((arg) => arg.startsWith('examaware://'))
+    if (deepLinkArg) {
+      deepLinkManager.enqueue(deepLinkArg)
     }
-  } catch (error) {
-    appLogger.error('[deeplink] failed to revive main window on second-instance', error as Error)
-  }
-})
+    try {
+      const main = windowManager.get('main') ?? createMainWindow()
+      if (main) {
+        if (main.isMinimized()) main.restore()
+        if (!main.isVisible()) main.show()
+        main.focus()
+      }
+    } catch (error) {
+      appLogger.error('[deeplink] failed to revive main window on second-instance', error as Error)
+    }
+  })
+}
 
 app.whenReady().then(async () => {
   const mainContext = createMainContext()
   const _mainCtx = mainContext.ctx
   disposeMainCtx = mainContext.dispose
   windowManager.setContext(_mainCtx)
-  electronApp.setAppUserModelId('org.examaware')
+  if (platform.capabilities.supportsApplicationModelId) {
+    electronApp.setAppUserModelId('org.examaware')
+  }
   ensurePluginProtocol()
-  ensureExamawareProtocol()
+  if (platform.capabilities.supportsProtocolRegistration) {
+    ensureExamawareProtocol()
+  }
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
@@ -256,10 +269,12 @@ app.whenReady().then(async () => {
   }
 
   // 启动共享与投送服务（独立于 HTTP API）
-  try {
-    await castService.start()
-  } catch (error) {
-    appLogger.error('Failed to start Cast service', error as Error)
+  if (platform.capabilities.supportsCast) {
+    try {
+      await castService.start()
+    } catch (error) {
+      appLogger.error('Failed to start Cast service', error as Error)
+    }
   }
 
   // 初始化时间同步服务
@@ -377,16 +392,7 @@ app.whenReady().then(async () => {
     appLogger.error('Failed to initialize plugin host', error as Error)
   }
 
-  const isAutoStart = (() => {
-    try {
-      if (process.platform === 'darwin' || process.platform === 'win32') {
-        const s = app.getLoginItemSettings?.()
-        if (s && (s as any).wasOpenedAtLogin) return true
-      }
-    } catch {}
-    // 统一参数开关（Linux .desktop 与通用备用）
-    return process.argv.includes('--autostart')
-  })()
+  const isAutoStart = platform.autoStart.wasOpenedAtLogin() || process.argv.includes('--autostart')
 
   // 如果有文件要打开，直接打开编辑器
   if (fileToOpen) {
@@ -398,26 +404,28 @@ app.whenReady().then(async () => {
     createMainWindow()
   }
 
-  app.on('activate', function () {
-    // 避免由托盘点击引发的 activate 误打开主窗口
-    const suppressed = shouldSuppressActivate()
-    const trayVisible = isTrayPopoverVisible()
-    if (suppressed || trayVisible) {
+  if (platform.capabilities.supportsActivateEvent) {
+    app.on('activate', function () {
+      // 避免由托盘点击引发的 activate 误打开主窗口
+      const suppressed = shouldSuppressActivate()
+      const trayVisible = isTrayPopoverVisible()
+      if (suppressed || trayVisible) {
+        try {
+          appLogger.debug(
+            '[app] activate suppressed. suppressed =',
+            suppressed,
+            'trayVisible =',
+            trayVisible
+          )
+        } catch {}
+        return
+      }
       try {
-        appLogger.debug(
-          '[app] activate suppressed. suppressed =',
-          suppressed,
-          'trayVisible =',
-          trayVisible
-        )
+        appLogger.debug('[app] activate: window count =', BrowserWindow.getAllWindows().length)
       } catch {}
-      return
-    }
-    try {
-      appLogger.debug('[app] activate: window count =', BrowserWindow.getAllWindows().length)
-    } catch {}
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
-  })
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow()
+    })
+  }
 
   // 设置应用菜单（macOS）：About/Preferences 等，与设置页联动
   if (process.platform === 'darwin') {

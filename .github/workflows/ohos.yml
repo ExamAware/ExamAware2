@@ -1,0 +1,77 @@
+name: OHOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ohos-hap:
+    if: ${{ vars.OHOS_RUNNER != '' }}
+    runs-on: ${{ vars.OHOS_RUNNER }}
+    env:
+      PNPM_YES: 'true'
+      HUSKY: '0'
+      HUSKY_SKIP_INSTALL: '1'
+      HUSKY_SKIP_HOOKS: '1'
+      OHOS_VENDOR_ARCHIVE: ${{ vars.OHOS_VENDOR_ARCHIVE }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Force git to use HTTPS for GitHub
+        run: 'git config --global url."https://github.com/".insteadOf git@github.com:'
+
+      - name: Make pnpm non-interactive
+        run: pnpm config set yes true
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build rpc package
+        run: pnpm rpc:build
+
+      - name: Build core package
+        run: pnpm core:build
+
+      - name: Build player package
+        run: pnpm player:build
+
+      - name: Build plugin SDK
+        run: pnpm --filter @dsz-examaware/plugin-sdk build
+
+      - name: Build and sync OHOS desktop resources
+        run: pnpm ohos:build
+
+      - name: Assemble unsigned HAP
+        run: node packages/desktop/scripts/build-hmos-hap.mjs
+
+      - name: Upload unsigned HAP
+        uses: actions/upload-artifact@v4
+        with:
+          name: examaware-harmonyos-pc-unsigned-hap
+          path: platform/ohos/.workspace/ohos_hap/electron/build/default/outputs/default/examaware-harmonyos-pc-unsigned.hap
+          if-no-files-found: error

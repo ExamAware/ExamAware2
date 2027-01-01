@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { DesktopBridge } from '../shared/ipc/bridge'
 import { ipcChannels, pluginRpcChannels } from '../shared/ipc/channels'
 import { createIpcClient } from '../shared/ipc/client'
+import {
+  resolvePlatformCapabilities,
+  type DesktopNativeSystemBridge
+} from '../shared/platform/capabilities'
 
 const ipc = createIpcClient(ipcRenderer)
 const LOG_COOLDOWN_MS = 50
@@ -25,7 +29,32 @@ const sendLogThrottled = (level: 'log' | 'info' | 'warn' | 'error' | 'debug', me
   ipc.send(ipcChannels.logging.pushRendererLog, { level, message })
 }
 
+const platformCapabilities = resolvePlatformCapabilities(process.platform)
+const nativeSystem: DesktopNativeSystemBridge = {
+  supported: platformCapabilities.supportsNativeSystemInfo,
+  getInfo: () =>
+    platformCapabilities.supportsNativeSystemInfo
+      ? ipc.invoke(ipcChannels.system.nativeInfo)
+      : Promise.resolve({ supported: false, notificationEnabled: false }),
+  requestNotification: () =>
+    platformCapabilities.supportsNativeSystemInfo
+      ? ipc.invoke(ipcChannels.system.requestNotification)
+      : Promise.resolve(false),
+  requestUserDirectories: () =>
+    platformCapabilities.supportsNativeSystemInfo
+      ? ipc.invoke(ipcChannels.system.requestUserDirectories)
+      : Promise.resolve(false),
+  openApplicationInfo: () =>
+    platformCapabilities.supportsNativeSystemInfo
+      ? ipc.invoke(ipcChannels.system.openApplicationInfo)
+      : Promise.resolve(false)
+}
+
 const api: DesktopBridge = {
+  platform: {
+    capabilities: platformCapabilities,
+    nativeSystem
+  },
   app: {
     info: () => ipc.invoke(ipcChannels.app.getInfo),
     getVersion: () => ipc.invoke(ipcChannels.app.getVersion),

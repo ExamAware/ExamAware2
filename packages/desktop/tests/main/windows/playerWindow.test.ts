@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
     focus: vi.fn(),
     isDestroyed: vi.fn(() => false),
     on: vi.fn(),
+    off: vi.fn(),
     setAlwaysOnTop: vi.fn(),
     removeMenu: vi.fn()
   }

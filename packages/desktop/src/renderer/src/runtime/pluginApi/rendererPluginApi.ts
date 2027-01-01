@@ -629,7 +629,8 @@ export async function createRendererPluginContext(
     createPluginApiValueModule('core.plugins', 'renderer', 'plugins', pluginsApi),
     createPluginApiValueModule('core.services', 'renderer', 'services', servicesApi),
     createPluginApiValueModule('core.control', 'renderer', 'control', controlApi),
-    createPluginApiValueModule('core.ui', 'renderer', 'ui', uiApi)
+    createPluginApiValueModule('core.ui', 'renderer', 'ui', uiApi),
+    createPluginApiValueModule('core.platform', 'renderer', 'platform', desktopApi.platform)
   ] as const
   const api = (await new PluginApiModuleRegistry(modules).create({
     pluginName: plugin.name,

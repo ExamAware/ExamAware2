@@ -43,6 +43,7 @@ import type {
 } from '@dsz-examaware/plugin-sdk'
 import type { NetworkResponseWire } from './channels'
 import type { ControlAgentEvent } from '../types/control'
+import type { DesktopPlatformBridge } from '../platform/capabilities'
 
 export interface PluginRpcTransport {
   send(message: string): void
@@ -50,6 +51,7 @@ export interface PluginRpcTransport {
 }
 
 export interface DesktopBridge {
+  platform: DesktopPlatformBridge
   app: {
     info(): Promise<PluginAppInfo>
     getVersion(): Promise<string>

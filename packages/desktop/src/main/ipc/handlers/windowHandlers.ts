@@ -13,10 +13,13 @@ import { createQuickStartWindow } from '../../windows/quickStartWindow'
 import { createSettingsWindow } from '../../windows/settingsWindow'
 import { windowManager } from '../../windows/windowManager'
 import type { IpcRegistrar } from '../ipcRegistrar'
+import { platform } from '../../platform'
 
 export function registerWindowHandlers(ipc: IpcRegistrar) {
   ipc.on(ipcChannels.windows.openEditor, (_event, filePath) => createEditorWindow(filePath))
-  ipc.on(ipcChannels.windows.openCast, () => createCastWindow())
+  ipc.on(ipcChannels.windows.openCast, () => {
+    if (platform.capabilities.supportsCast) createCastWindow()
+  })
   ipc.on(ipcChannels.player.openWindow, (_event, configPath) => {
     void playerSessionService
       .start({ kind: 'file', path: configPath })

@@ -19,6 +19,7 @@ import { registerNetworkHandlers } from './handlers/networkHandlers'
 import { registerWindowHandlers } from './handlers/windowHandlers'
 import { applyIpcControllers } from './ipcDecorators'
 import { IpcRegistrar } from './ipcRegistrar'
+import { platform } from '../platform'
 
 export function registerIpcHandlers(context?: MainContext): () => void {
   const ipc = new IpcRegistrar(context)
@@ -34,7 +35,13 @@ export function registerIpcHandlers(context?: MainContext): () => void {
   )
   registerReminderSoundPackIpc({
     handle: (channel, listener) => ipc.handle(channel, listener),
-    showOpenDialog: (options) => dialog.showOpenDialog(options),
+    showOpenDialog: async (options) => {
+      const result = await dialog.showOpenDialog(options)
+      if (!result.canceled) {
+        await platform.nativeSystem.persistFileAccess(result.filePaths)
+      }
+      return result
+    },
     store: soundPackStore
   })
   registerSoundPackProtocol(context, ipc, soundPackStore)

@@ -1,5 +1,6 @@
 import type { MenuOptions } from '@imengyu/vue3-context-menu'
 import { pluginMenuContributions } from '../runtime/pluginApi/contributions'
+import { desktopPlatform } from '../runtime/platform'
 
 /**
  * 菜单配置管理器
@@ -131,7 +132,9 @@ export class MenuConfigManager {
         {
           label: '考试',
           children: [
-            { label: '投送', onClick: this.handlers.onCast },
+            ...(desktopPlatform.capabilities.supportsCast
+              ? [{ label: '投送', onClick: this.handlers.onCast }]
+              : []),
             { label: '添加考试', onClick: this.handlers.onAddExam },
             { label: '删除考试', onClick: this.handlers.onDeleteExam },
             { divided: true },

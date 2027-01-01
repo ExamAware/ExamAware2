@@ -5,6 +5,7 @@ import { is } from '@electron-toolkit/utils'
 import { appLogger } from '../logging/logger'
 import { getConfig, onConfigChanged } from '../config/configStore'
 import { ipcChannels } from '../../shared/ipc/channels'
+import { resolvePreloadEntryPath } from './preloadEntry'
 
 export interface CreateContext {
   isDev: boolean
@@ -73,7 +74,7 @@ export class WindowManager {
         // Follow theme background to avoid white flash during hide/close
         backgroundColor: this.backgroundColor,
         webPreferences: {
-          preload: path.join(__dirname, '../preload/index.mjs'),
+          preload: resolvePreloadEntryPath(__dirname),
           sandbox: false,
           devTools: is.dev
         }

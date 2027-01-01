@@ -5,6 +5,7 @@ import { appLogger } from '../logging/logger'
 import { createSettingsWindow } from './settingsWindow'
 import { createMainWindow } from './mainWindow'
 import { createOrGetTrayWindow } from './trayWindow'
+import { platform } from '../platform'
 
 let tray: Tray | null = null
 let trayMenu: ReturnType<typeof Menu.buildFromTemplate> | null = null
@@ -117,6 +118,16 @@ export function ensureAppTray(): Tray {
     { type: 'separator' },
     { label: '退出', role: 'quit' }
   ])
+  if (platform.capabilities.usesNativeTrayMenu) {
+    // HarmonyOS opens the native StatusBarViewExtension menu itself. The
+    // Electron fork exposes popUpContextMenu(), but its OHOS implementation is a no-op.
+    tray.setContextMenu(trayMenu)
+    tray.on('click', () => {
+      markTrayInteractionSuppress(800)
+      log('click: native tray menu')
+    })
+    return tray
+  }
   tray.on('right-click', () => {
     log('right-click: pop native context menu')
     if (tray && trayMenu) tray.popUpContextMenu(trayMenu)

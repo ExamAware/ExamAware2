@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron'
 import { windowManager } from './windowManager'
+import { platform } from '../platform'
 
 export function createLogsWindow(): BrowserWindow {
   return windowManager.open(({ commonOptions }) => {
@@ -7,7 +8,7 @@ export function createLogsWindow(): BrowserWindow {
       ...commonOptions(),
       width: 900,
       height: 640,
-      ...(process.platform !== 'linux'
+      ...(platform.capabilities.supportsTitleBarOverlay
         ? {
             titleBarStyle: 'hidden' as const,
             titleBarOverlay: { color: 'rgba(0,0,0,0)', height: 35, symbolColor: '#fff' }

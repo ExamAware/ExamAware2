@@ -35,6 +35,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 const windowAPI = window.api.windows
 const windowStateDisposers: Array<() => void> = []
@@ -44,8 +45,8 @@ const isMacOS = platform === 'darwin'
 const isLinux = platform === 'linux'
 const isMaximized = ref(false)
 
-// 只在非Linux平台且API可用时显示控制按钮
-const showControls = !isLinux && windowAPI
+// 只在非Linux平台、非原生窗口边框且API可用时显示控制按钮
+const showControls = !isLinux && !desktopPlatform.capabilities.usesNativeWindowFrame && windowAPI
 
 const minimizeWindow = () => {
   windowAPI.minimize()

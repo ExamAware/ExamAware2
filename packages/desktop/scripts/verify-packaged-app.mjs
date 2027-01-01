@@ -1,6 +1,9 @@
 import { access } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { extractFile, listPackage } from '@electron/asar'
+
+const require = createRequire(import.meta.url)
 
 export function normalizeArchiveEntryPath(entry) {
   return entry.replaceAll('\\', '/').replace(/^\/+/, '')
@@ -94,7 +97,17 @@ export default async function verifyPackagedApp(context) {
       : path.join(context.appOutDir, 'resources')
   const archivePath = path.join(resourcesDir, 'app.asar')
 
-  await access(archivePath)
+  try {
+    await access(archivePath)
+  } catch {
+    const appDir = path.join(resourcesDir, 'app')
+    await access(path.join(appDir, 'package.json'))
+    const { verifyDependencyClosure } = require('./verify-dependency-closure.cjs')
+    const count = verifyDependencyClosure(appDir)
+    console.log(`[verify-packaged-app] verified ${count} packages in ${appDir}`)
+    return
+  }
+
   const count = verifyArchiveDependencyClosure(archivePath)
   console.log(`[verify-packaged-app] verified ${count} packages in ${archivePath}`)
 }

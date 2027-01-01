@@ -3,7 +3,7 @@ import { windowManager } from './windowManager'
 import {
   applyTitleBarOverlay,
   attachTitleBarOverlayLifecycle,
-  buildTitleBarOverlay
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 
 export function createQuickStartWindow(): BrowserWindow {
@@ -16,12 +16,7 @@ export function createQuickStartWindow(): BrowserWindow {
       height: 780,
       minWidth: 900,
       minHeight: 640,
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       title: '快速开始'
     },
     setup(win) {

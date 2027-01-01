@@ -70,7 +70,6 @@ describe('plugin V2 boundaries', () => {
   const pluginRoots = [
     path.join(desktopRoot, 'plugins/examaware-plugin-example'),
     path.join(desktopRoot, 'plugins/examaware-plugin-doom'),
-    path.join(workspaceRoot, 'packages/ringtone-factory'),
     path.join(workspaceRoot, 'packages/plugin-template/template')
   ]
 

@@ -11,10 +11,14 @@
 import CustomTitleBar from './CustomTitleBar.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 const props = withDefaults(defineProps<{ title?: string }>(), { title: 'DSZ ExamAware' })
 const route = useRoute()
-const showTitlebar = computed(() => !(route.meta && (route.meta as any).hideTitlebar))
+const showTitlebar = computed(() => {
+  if (desktopPlatform.capabilities.usesNativeWindowFrame) return false
+  return !(route.meta && 'hideTitlebar' in route.meta && route.meta.hideTitlebar === true)
+})
 
 // Track document.title so plugin windows can drive the title bar.
 const documentTitle = ref<string | undefined>(

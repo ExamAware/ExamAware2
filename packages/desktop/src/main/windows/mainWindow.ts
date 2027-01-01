@@ -3,11 +3,12 @@ import { ipcChannels } from '../../shared/ipc/channels'
 import { sendIpcEvent } from '../../shared/ipc/sender'
 import { windowManager } from './windowManager'
 import {
-  buildTitleBarOverlay,
   applyTitleBarOverlay,
-  attachTitleBarOverlayLifecycle
+  attachTitleBarOverlayLifecycle,
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
 import { appLogger } from '../logging/logger'
+import { platform } from '../platform'
 
 export function createMainWindow(): BrowserWindow {
   return windowManager.open(({ commonOptions }) => ({
@@ -17,13 +18,9 @@ export function createMainWindow(): BrowserWindow {
       ...commonOptions(),
       width: 720,
       height: 480,
+      ...(platform.capabilities.usesNativeWindowFrame ? { title: 'ExamAware' } : {}),
       // 使用系统自带窗口控制按钮，隐藏默认标题栏并启用 overlay（Windows/macOS）
-      ...(process.platform !== 'linux'
-        ? {
-            titleBarStyle: 'hidden' as const,
-            titleBarOverlay: buildTitleBarOverlay()
-          }
-        : {}),
+      ...buildWindowTitleBarOptions(),
       webPreferences: {
         ...commonOptions().webPreferences,
         nodeIntegration: true

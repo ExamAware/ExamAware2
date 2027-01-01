@@ -3,28 +3,25 @@ import { ipcChannels } from '../../shared/ipc/channels'
 import { sendIpcEvent } from '../../shared/ipc/sender'
 import { windowManager } from './windowManager'
 import {
-  buildTitleBarOverlay,
   applyTitleBarOverlay,
-  attachTitleBarOverlayLifecycle
+  attachTitleBarOverlayLifecycle,
+  buildWindowTitleBarOptions
 } from './titleBarOverlay'
+import { platform } from '../platform'
 
 export function createEditorWindow(filePath?: string): BrowserWindow {
   return windowManager.open(({ commonOptions }) => {
     const winOptions: Electron.BrowserWindowConstructorOptions = {
       ...commonOptions(),
       width: 920,
-      height: 700
+      height: 700,
+      ...(platform.capabilities.usesNativeWindowFrame ? { title: '考试编辑器' } : {}),
+      ...buildWindowTitleBarOptions()
     }
 
-    if (process.platform !== 'linux') {
-      winOptions.titleBarStyle = 'hidden'
-      ;(winOptions as any).titleBarOverlay = {
-        ...buildTitleBarOverlay()
-      }
+    if (platform.capabilities.supportsTitleBarOverlay && process.platform === 'darwin') {
       // macOS 交通灯位置可选
-      if (process.platform === 'darwin') {
-        ;(winOptions as any).trafficLightPosition = { x: 10, y: 10 }
-      }
+      winOptions.trafficLightPosition = { x: 10, y: 10 }
     }
 
     return {

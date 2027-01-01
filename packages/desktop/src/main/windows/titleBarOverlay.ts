@@ -1,5 +1,6 @@
 import { BrowserWindow, nativeTheme } from 'electron'
 import { appLogger } from '../logging/logger'
+import { platform } from '../platform'
 
 export type OverlayTheme = 'light' | 'dark'
 
@@ -27,7 +28,23 @@ export function buildTitleBarOverlay(theme?: OverlayTheme): Electron.TitleBarOve
   }
 }
 
+export function buildWindowTitleBarOptions(): Pick<
+  Electron.BrowserWindowConstructorOptions,
+  'titleBarStyle' | 'titleBarOverlay'
+> {
+  if (!platform.capabilities.supportsTitleBarOverlay) {
+    return {}
+  }
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: buildTitleBarOverlay()
+  }
+}
+
 export function applyTitleBarOverlay(win: BrowserWindow, theme?: OverlayTheme) {
+  if (!platform.capabilities.supportsTitleBarOverlay) {
+    return
+  }
   if (typeof (win as any).setTitleBarOverlay !== 'function') {
     return
   }
@@ -40,6 +57,9 @@ export function applyTitleBarOverlay(win: BrowserWindow, theme?: OverlayTheme) {
 }
 
 export function attachTitleBarOverlayLifecycle(win: BrowserWindow) {
+  if (!platform.capabilities.supportsTitleBarOverlay) {
+    return
+  }
   if (process.platform !== 'win32') {
     return
   }
