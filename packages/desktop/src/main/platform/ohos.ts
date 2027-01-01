@@ -13,8 +13,10 @@ function getPreferenceFunction(name: string): PreferenceFunction | undefined {
   try {
     const preferences: unknown = electron.systemPreferences
     if (!preferences || typeof preferences !== 'object') return undefined
-    const candidate = Reflect.get(preferences, name)
-    return typeof candidate === 'function' ? (candidate as PreferenceFunction) : undefined
+    const candidate = Reflect.get(preferences, name, preferences)
+    return typeof candidate === 'function'
+      ? (candidate as PreferenceFunction).bind(preferences)
+      : undefined
   } catch {
     return undefined
   }
@@ -23,7 +25,7 @@ function getPreferenceFunction(name: string): PreferenceFunction | undefined {
 async function invokePreference(name: string, ...args: unknown[]): Promise<unknown> {
   const fn = getPreferenceFunction(name)
   if (!fn) return undefined
-  return await fn.apply(undefined, args)
+  return await fn(...args)
 }
 
 async function persistFileAccess(paths: string[]): Promise<void> {
@@ -67,7 +69,7 @@ function requestNotification(): boolean {
 async function requestUserDirectories(): Promise<boolean> {
   const fn = getPreferenceFunction('requestDirectoryPermission')
   if (!fn) return false
-  return Boolean(await fn())
+  return Boolean(await fn(null))
 }
 
 function openApplicationInfo(): boolean {

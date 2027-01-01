@@ -1,7 +1,7 @@
 import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron'
 import type { MainContext } from '../runtime/mainContext'
 import * as path from 'path'
-import { is } from '@electron-toolkit/utils'
+import { isDevelopmentRuntime } from '../runtime/devMode'
 import { appLogger } from '../logging/logger'
 import { getConfig, onConfigChanged } from '../config/configStore'
 import { ipcChannels } from '../../shared/ipc/channels'
@@ -61,9 +61,9 @@ export class WindowManager {
 
   open(factory: (ctx: CreateContext) => WindowFactoryResult, forceRecreate = false): BrowserWindow {
     const ctx: CreateContext = {
-      isDev: is.dev,
+      isDev: isDevelopmentRuntime,
       resolveRendererUrl: (route: string) => {
-        if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+        if (isDevelopmentRuntime && process.env['ELECTRON_RENDERER_URL']) {
           return `${process.env['ELECTRON_RENDERER_URL']}#/${route}`
         }
         return { file: path.resolve(__dirname, '../renderer/index.html'), hash: route }
@@ -76,14 +76,14 @@ export class WindowManager {
         webPreferences: {
           preload: resolvePreloadEntryPath(__dirname),
           sandbox: false,
-          devTools: is.dev
+          devTools: isDevelopmentRuntime
         }
       })
     }
 
     const { id, route, options, setup, externalOpenHandler = true } = factory(ctx)
     // 插件窗口可以提供额外选项，但发行版的 DevTools 禁令必须在最终边界生效。
-    const browserWindowOptions = is.dev
+    const browserWindowOptions = isDevelopmentRuntime
       ? options
       : {
           ...options,

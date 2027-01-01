@@ -1,6 +1,9 @@
 <template>
   <div class="home-buttons-grid">
-    <div class="pagination-container">
+    <div
+      class="pagination-container"
+      :class="{ 'pagination-container--blur': supportsBackdropBlur }"
+    >
       <div
         class="buttons-page"
         v-for="(page, pageIndex) in pages"
@@ -71,8 +74,10 @@ import { computed, ref, onMounted, watch } from 'vue'
 import { useHomeButtonsList } from '@renderer/composables/useHomeButtons'
 import type { HomeButtonMeta } from '@renderer/app/modules/homeButtons'
 import { useHomeButtons } from '@renderer/composables/useHomeButtons'
+import { desktopPlatform } from '@renderer/runtime/platform'
 
 const registry = useHomeButtons()
+const supportsBackdropBlur = desktopPlatform.capabilities.supportsHardwareAcceleration
 const { list } = useHomeButtonsList(registry)
 const currentPage = ref(0)
 
@@ -173,9 +178,13 @@ onMounted(() => {
   max-width: 520px;
   height: 300px;
   overflow: hidden;
+  background: var(--td-bg-color-page);
+  border-radius: 14px;
+}
+
+.pagination-container--blur {
   background: color-mix(in srgb, var(--td-bg-color-page) 35%, transparent);
   backdrop-filter: blur(16px);
-  border-radius: 14px;
 }
 
 .buttons-page {

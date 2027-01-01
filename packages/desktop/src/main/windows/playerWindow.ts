@@ -1,9 +1,9 @@
 import { ipcMain, type BrowserWindow } from 'electron'
-import { is } from '@electron-toolkit/utils'
 import { ipcChannels } from '../../shared/ipc/channels'
 import { sendIpcEvent } from '../../shared/ipc/sender'
 import type { PlayerConfigStatus } from '../../shared/types/desktop'
 import { windowManager } from './windowManager'
+import { isDevelopmentRuntime } from '../runtime/devMode'
 import { appLogger } from '../logging/logger'
 import { setSharedConfig } from '../config/sharedConfigStore'
 import { platform } from '../platform'
@@ -45,15 +45,15 @@ export function createPlayerWindow(
         width: 1920,
         height: 1080,
         show: true,
-        fullscreen: windowOptions.fullscreen ?? !is.dev,
-        kiosk: windowOptions.kiosk ?? !is.dev
+        fullscreen: windowOptions.fullscreen ?? !isDevelopmentRuntime,
+        kiosk: windowOptions.kiosk ?? !isDevelopmentRuntime
       },
       setup: (playerWindow) => {
         const screenWakeLock = platform.createScreenWakeLock()
         const keepDisplayAwake = () => screenWakeLock.acquire('player')
         playerWindow.on('show', keepDisplayAwake)
 
-        if (windowOptions.alwaysOnTop ?? !is.dev) {
+        if (windowOptions.alwaysOnTop ?? !isDevelopmentRuntime) {
           playerWindow.setAlwaysOnTop(true, 'screen-saver')
         }
 
