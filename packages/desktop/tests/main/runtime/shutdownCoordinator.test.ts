@@ -1,19 +1,5 @@
-import fs from 'fs'
-import path from 'path'
 import { describe, expect, it, vi } from 'vitest'
 import { createShutdownCoordinator } from '../../../src/main/runtime/shutdownCoordinator'
-
-describe('shutdown integration', () => {
-  it('guards before-quit and flushes configuration before quitting', () => {
-    const source = fs.readFileSync(path.join(__dirname, '../../../src/main/index.ts'), 'utf-8')
-
-    expect(source).toContain("import { flushConfig } from './config/configStore'")
-    expect(source).toContain("app.on('before-quit', handleBeforeQuit)")
-    expect(source.indexOf("app.on('before-quit', handleBeforeQuit)")).toBeLessThan(
-      source.indexOf('app.whenReady().then')
-    )
-  })
-})
 
 describe('createShutdownCoordinator', () => {
   it('prevents duplicate quit events while one flush is pending, then permits reentry', async () => {

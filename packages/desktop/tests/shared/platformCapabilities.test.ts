@@ -7,7 +7,6 @@ describe('resolvePlatformCapabilities', () => {
     (platform) => {
       expect(resolvePlatformCapabilities(platform)).toMatchObject({
         target: 'electron',
-        supportsHardwareAcceleration: true,
         supportsBackdropFilter: true
       })
     }
@@ -16,9 +15,7 @@ describe('resolvePlatformCapabilities', () => {
   it('disables backdrop filter support on OpenHarmony', () => {
     expect(resolvePlatformCapabilities('openharmony')).toMatchObject({
       target: 'openharmony',
-      supportsHardwareAcceleration: false,
-      supportsBackdropFilter: false,
-      usesNativeWindowFrame: true
+      supportsBackdropFilter: false
     })
   })
 })

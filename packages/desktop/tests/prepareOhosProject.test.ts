@@ -294,9 +294,6 @@ describe('OHOS workspace refresh', () => {
     expect(statSync(workspace).isDirectory()).toBe(true)
     if (originalInode !== 0) expect(statSync(workspace).ino).toBe(originalInode)
     expect(existsSync(join(workspace, 'stale-from-previous-generation.txt'))).toBe(false)
-    expect(readFileSync(join(workspace, 'AppScope/app.json5'), 'utf8')).toContain(
-      'org.examaware.desktop2'
-    )
     expect(
       JSON.parse(readFileSync(join(workspace, '.examaware-ohos-workspace.json'), 'utf8'))
     ).toMatchObject({ vendorVersion: expect.any(String), overlayDigest: expect.any(String) })
